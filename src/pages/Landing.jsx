@@ -85,7 +85,7 @@ export default function Landing() {
         <section aria-labelledby="home-listening-title">
           <h2 id="home-listening-title" className="cine-kicker">Listening room</h2>
           <Link className="cine-listening" to="/music">
-            {lang === 'zh' ? '一些享受的音乐' : 'Some music I enjoy'}
+            {lang === 'zh' ? '喜欢 Hayd' : 'I like Hayd'}
             <span aria-hidden="true"> →</span>
           </Link>
           <p className="cine-now">

@@ -1,5 +1,16 @@
 export const research = [
   {
+    id: 6,
+    title: { zh: '多人世界模型 · 11 篇综述', en: 'Multiplayer World Models · A Survey of 11 Papers' },
+    abstract: {
+      zh: '几个玩家各自操作、每人一路第一人称画面的世界模型。按联合生成与分布式两条路线读 11 篇：训练流程、结构细节、评测口径和选微调底座。',
+      en: 'World models where several players act at once and each sees a first-person view. Eleven papers read by route, joint versus distributed generation: training pipeline, architecture details, evaluation, and which one to fine-tune.',
+    },
+    status: '进行中',
+    tags: ['World Models', 'Multi-Agent', 'Video Diffusion', 'Survey'],
+    link: '/surveys/multiplayer-world-models/',
+  },
+  {
     id: 5,
     title: { zh: 'WAM · 世界动作模型', en: 'WAM · World Action Models' },
     abstract: {

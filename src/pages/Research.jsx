@@ -7,6 +7,7 @@ const covers = [
   '/604069869_18545600443063026_695876252491310582_n.jpg',
   '/604444198_18545600464063026_3288618535915015183_n.jpg',
   '/476439329_1169534361842817_5942725893209506020_n.jpg',
+  '/635673220_18556673077063026_4923267114466483920_n.jpg',
 ]
 
 const statusOrder = { '进行中': 0, '规划中': 1, '已完成': 2 }
@@ -28,12 +29,16 @@ export default function Research() {
 
       <div className="listing-layout animate-block animate-block--delay">
         <main className="post-card-list">
-          {ordered.map((item, index) => (
-            <article className="post-card research-card" key={item.id}>
+          {ordered.map((item, index) => {
+            // Cards with a link (a standalone survey page under public/) open it in the same tab.
+            const Card = item.link ? 'a' : 'article'
+            return (
+            <Card className="post-card research-card" key={item.id} {...(item.link ? { href: item.link } : {})}>
               <div className="post-card__copy">
                 <div className="meta-line">
                   <span className={`research-status status-${item.status}`}>{t(`research.status.${item.status}`)}</span>
                   <span>{String(index + 1).padStart(2, '0')}</span>
+                  {item.link && <span>{tr({ zh: '阅读综述 →', en: 'Read the survey →' })}</span>}
                 </div>
                 <h2>{tr(item.title)}</h2>
                 <p>{tr(item.abstract)}</p>
@@ -44,8 +49,9 @@ export default function Research() {
               <div className="post-card__cover" aria-hidden="true">
                 <img src={covers[index]} alt="" loading="lazy" />
               </div>
-            </article>
-          ))}
+            </Card>
+            )
+          })}
         </main>
 
         <aside className="listing-sidebar">

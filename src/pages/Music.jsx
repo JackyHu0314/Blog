@@ -6,26 +6,26 @@ import { journals } from '../data/journals'
 import './Music.css'
 
 const copy = {
-  archiveLabel: { zh: 'Music / Selected by Jacky', en: 'Music / Selected by Jacky' },
-  title: { zh: 'The listening room.', en: 'The listening room.' },
-  introduction: { zh: '听歌，写字，慢慢来。', en: 'Listening, writing, taking my time.' },
-  recent: { zh: 'In rotation', en: 'In rotation' },
+  archiveLabel: { zh: 'Music', en: 'Music' },
+  title: { zh: '在听的歌', en: 'What I listen to' },
+  introduction: { zh: '最近常听的几首，还有 Apple Music 上的四个歌单。', en: 'A few songs on repeat lately, and four playlists from Apple Music.' },
+  recent: { zh: '最近在听', en: 'In rotation' },
   selectTrack: { zh: '查看歌曲', en: 'Select track' },
   openTrack: { zh: '在 B 站听', en: 'Listen on Bilibili' },
   searchTrack: { zh: '在 B 站搜索', en: 'Find on Bilibili' },
-  playlists: { zh: 'Playlists', en: 'Playlists' },
-  playlistsNote: { zh: '四种不同的心情', en: 'Four different moods' },
+  playlists: { zh: '歌单', en: 'Playlists' },
+  playlistsNote: { zh: '都在 Apple Music 上', en: 'All on Apple Music' },
   openPlaylist: { zh: '在 Apple Music 打开', en: 'Open on Apple Music' },
   preview: { zh: '歌单节选', en: 'A few tracks' },
   tracks: { zh: '首', en: 'tracks' },
-  fromJournal: { zh: 'From the journal', en: 'From the journal' },
+  fromJournal: { zh: '相关随记', en: 'From the journal' },
 }
 
 const artwork = {
-  'favorite-songs': { lines: ['saved', 'songs.'], caption: 'FAVORITES', genre: { zh: '华语流行', en: 'C-pop favorites' } },
-  'hayd-style': { lines: ['soft', 'spoken.'], caption: 'GENTLE VOICES', genre: { zh: '轻柔唱作', en: 'Gentle voices' } },
-  'quiet-with-u': { lines: ['quiet', 'hours.'], caption: 'SLOW DOWN', genre: { zh: 'Lo-fi / ambient', en: 'Lo-fi / ambient' } },
-  'alternative-rnb': { lines: ['after', 'dark.'], caption: 'LATE NIGHTS', genre: { zh: '夜间 R&B', en: 'Late-night R&B' } },
+  'favorite-songs': { lines: { zh: ['华语', '流行'], en: ['C-pop', 'favorites'] } },
+  'hayd-style': { lines: { zh: ['轻柔', '唱作'], en: ['soft', 'vocals'] } },
+  'quiet-with-u': { lines: { zh: ['Lo-fi', 'ambient'], en: ['Lo-fi', 'ambient'] } },
+  'alternative-rnb': { lines: { zh: ['另类', 'R&B'], en: ['alt', 'R&B'] } },
 }
 
 function ExternalArrow() {
@@ -44,18 +44,17 @@ function Playlist({ playlist, index }) {
     <li className="music-playlist">
       <a className="music-playlist-link" href={playlist.appleMusicUrl} target="_blank" rel="noopener noreferrer" aria-label={`${tr(copy.openPlaylist)} · ${tr(playlist.title)}`}>
         <div className={`music-art music-art--${playlist.id}`} aria-hidden="true">
-          <small>JACKY’S COLLECTION</small>
-          <span>{art.lines.map((line) => <span key={line}>{line}</span>)}</span>
-          <small>{String(index + 1).padStart(3, '0')} / {art.caption}</small>
+          <small>{String(index + 1).padStart(2, '0')}</small>
+          <span>{tr(art.lines).map((line) => <span key={line}>{line}</span>)}</span>
+          <small>Apple Music</small>
         </div>
         <h3>{tr(playlist.title)} <ExternalArrow /></h3>
-        <p>{tr(art.genre)} · {playlist.trackCount} {tr(copy.tracks)}</p>
+        <p>{playlist.trackCount} {tr(copy.tracks)} · {tr(playlist.duration)}</p>
       </a>
       <details className="music-playlist-details">
         <summary aria-label={`${tr(playlist.title)} · ${tr(copy.preview)}`}>{tr(copy.preview)} <span aria-hidden="true">+</span></summary>
         <div className="music-playlist-description">
           <p>{tr(playlist.description)}</p>
-          <p>{playlist.sourceTitle} · {tr(playlist.duration)}</p>
         </div>
         <ol>
           {playlist.previewTracks.slice(0, 3).map((track) => (

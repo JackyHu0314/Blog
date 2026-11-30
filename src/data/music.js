@@ -6,8 +6,8 @@ export const musicTracks = [
     artist: { zh: 'Hayd', en: 'Hayd' },
     cover: '/love me.png',
     note: {
-      zh: '旋律很轻，情绪压得很低。',
-      en: 'A light melody with a restrained mood.',
+      zh: '这阵子一直在听。',
+      en: 'On repeat lately.',
     },
     status: { zh: '本期主打', en: 'Featured record' },
     linkLabel: { zh: '在 B 站观看官方视频', en: 'Watch the official video on Bilibili' },
@@ -20,8 +20,8 @@ export const musicTracks = [
     artist: { zh: 'Hayd', en: 'Hayd' },
     cover: '/lost.jpg',
     note: {
-      zh: '安静、缓慢，适合夜里听。',
-      en: 'Quiet and slow. Best heard late at night.',
+      zh: '',
+      en: '',
     },
     status: { zh: '夜间循环', en: 'After-hours loop' },
     linkLabel: { zh: '在 B 站播放这首歌', en: 'Play this track on Bilibili' },
@@ -34,8 +34,8 @@ export const musicTracks = [
     artist: { zh: 'Hayd', en: 'Hayd' },
     cover: "/don't go don't leave.jpg",
     note: {
-      zh: '声音很轻，情绪一直收着。',
-      en: 'Soft vocals, with the emotion held back.',
+      zh: '',
+      en: '',
     },
     status: { zh: '慢速播放', en: 'Slow rotation' },
     linkLabel: { zh: '在 B 站搜索这首歌', en: 'Find this track on Bilibili' },
@@ -48,8 +48,8 @@ export const musicTracks = [
     artist: { zh: 'Hayd', en: 'Hayd' },
     cover: '/before i found her.jpg',
     note: {
-      zh: '最近在听，暂时不写感受。',
-      en: 'A recent listen. No note yet.',
+      zh: '',
+      en: '',
     },
     status: { zh: '最近在听 · 待补记', en: 'Recent listen · Note pending' },
     linkLabel: { zh: '在 B 站搜索这首歌', en: 'Find this track on Bilibili' },
@@ -62,7 +62,7 @@ export const musicPlaylists = [
     id: 'favorite-songs',
     index: '00',
     featured: true,
-    title: { zh: 'saved songs', en: 'saved songs' },
+    title: { zh: 'Favorite Songs', en: 'Favorite Songs' },
     sourceTitle: 'Favorite Songs',
     classification: { zh: '总收藏 · 华语流行为核心', en: 'Main archive · C-pop at its core' },
     description: {
@@ -110,7 +110,7 @@ export const musicPlaylists = [
     id: 'hayd-style',
     index: '01',
     featured: false,
-    title: { zh: 'soft-spoken', en: 'soft-spoken' },
+    title: { zh: 'Hayd Style', en: 'Hayd Style' },
     sourceTitle: 'Hayd Style',
     classification: { zh: '卧室流行 · 轻柔唱作', en: 'Bedroom pop · Soft singer-songwriter' },
     description: {
@@ -153,7 +153,7 @@ export const musicPlaylists = [
     id: 'quiet-with-u',
     index: '02',
     featured: false,
-    title: { zh: 'quiet hours', en: 'quiet hours' },
+    title: { zh: 'Quiet with U', en: 'Quiet with U' },
     sourceTitle: 'Quiet with U',
     classification: { zh: '安静陪伴 · Lo-fi / ambient', en: 'Quiet company · Lo-fi / ambient' },
     description: {
@@ -196,7 +196,7 @@ export const musicPlaylists = [
     id: 'alternative-rnb',
     index: '03',
     featured: false,
-    title: { zh: 'after dark', en: 'after dark' },
+    title: { zh: 'Alternative RnB', en: 'Alternative RnB' },
     sourceTitle: 'Alternative RnB',
     classification: { zh: '夜间流行 · R&B-adjacent', en: 'Night pop · R&B-adjacent' },
     description: {

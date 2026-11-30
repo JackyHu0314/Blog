@@ -175,6 +175,8 @@ table.wide td,table.wide th{padding:7px 8px}
 .pick .card{background:var(--bg)}
 /* wide tables (summary, per-stage) turn into cards below 1100px, otherwise 5–7 columns get squeezed */
 .chip{white-space:nowrap}
+/* route cell: tag and text always on one line */
+td:has(> .chip){white-space:nowrap}
 @media(max-width:1099px){
  table.stack.wide thead{display:none}
  table.stack.wide tr{display:block;padding:8px 0;border-bottom:1px solid var(--rule)}

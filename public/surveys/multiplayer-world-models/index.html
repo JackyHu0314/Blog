@@ -433,7 +433,7 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
 
  <h3>训练流程</h3>
  <div class="cards">
-  <div class="card"><h4>1　单人双向</h4><p>以 Matrix-Game 2.0 为底座，在 VPT 单人数据上训练，并把动作空间扩展到完整键位。</p><p class="pro"><span class="k">优点</span>单人数据量约为双人数据的 20 倍，模型先学会生成世界画面</p><p class="con"><span class="k">缺点</span>这一阶段学不到两人之间的互动</p></div>
+  <div class="card"><h4>1　单人双向</h4><p>以 Matrix-Game 2.0 为底座，在 VPT 单人数据上训练，并把动作空间扩展到完整键位。</p><p class="pro"><span class="k">优点</span>单人数据量约为双人数据的 32 倍（推断），模型先学会生成世界画面</p><p class="con"><span class="k">缺点</span>这一阶段学不到两人之间的互动</p></div>
   <div class="card"><h4>2　双人双向</h4><p>两人的 token 拼成一条序列，并加入玩家 ID；该模型之后作为老师。</p><p class="pro"><span class="k">优点</span>模型能看到整段视频，质量最好</p><p class="con"><span class="k">缺点</span>需要看到未来帧，不能实时生成</p></div>
   <div class="card"><h4>3　双人因果</h4><p>加入因果掩码和 6 帧滑动窗口，每帧独立加噪。</p><p class="pro"><span class="k">优点</span>可以逐帧流式生成</p><p class="con"><span class="k">缺点</span>窗口只有约 1.2 秒；训练时看到的是真实历史，推理时看到的是自己生成的历史</p></div>
   <div class="card"><h4>4　Self Forcing + DMD</h4><p>学生自己滚动生成，由阶段 2 的老师打分，蒸馏为少步采样。</p><p class="pro"><span class="k">优点</span>训练与推理的条件一致，少步采样可以实时运行</p><p class="con"><span class="k">缺点</span>生成器只训练了 240 步</p></div>
@@ -469,7 +469,7 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
   <figcaption>图 14：每类测试截取哪几帧、提出什么问题。<a href="https://arxiv.org/html/2602.22208v2#A4.F14">原文</a></figcaption></figure>
 
  <h3>结果</h3>
- <div class="note">分数乘以片段数即为通过的段数。两个分数之差的抽样噪声约为 ±4 段（32 段）或 ±5 段（64 段），差距在两倍噪声以内时无法说明哪个模型更好。表中的 ± 只是 VLM 判 3 次的波动，并不是抽样误差。</div>
+ <div class="note">分数乘以片段数即为通过的段数。两个分数之差的抽样噪声约为 ±4 段（32 段）或 ±6 段（64 段），差距在两倍噪声以内时无法说明哪个模型更好。表中的 ± 只是 VLM 判 3 次的波动，并不是抽样误差。</div>
  <figure><div class="sheet"><img width="712" height="120" src="figs/_old-old_2.png" loading="lazy" decoding="async" alt="Solaris 表 2"></div>
   <figcaption>表 2：与帧拼接基线以及不做单人预训练的版本对比。<a href="https://arxiv.org/html/2602.22208v2#S7.T2">原文</a></figcaption></figure>
  <figure><div class="sheet"><img width="712" height="117" src="figs/_old-old_3.png" loading="lazy" decoding="async" alt="Solaris 表 3"></div>
@@ -693,7 +693,7 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
   <div class="card"><h4>局限</h4><ul>
    <li>演示用的 5B 四人模型几乎没有评测：跨视角一致性没有任何数字，多人设置只评了一个视角的 gFID</li>
    <li>图 17 展示的跨视角注意力可能只是“同一列”的位置偏置，因为四个视角同一列的 RoPE 编码完全相同（推断）</li>
-   <li>代码中有论文没有写的“干净上一帧”输入通道（<code class="m">diffusion_transformer.py:150</code>），发布后结构又改过四次</li>
+   <li>代码中有论文没有写的“干净上一帧”输入通道（<code class="m">diffusion_transformer.py:150</code>），发布后模型结构或训练设置又改过四次</li>
    <li>人数固定为 4（4 个玩家嵌入、<code class="m">Linear(4d → d)</code>），空间注意力的成本随人数平方增长</li></ul></div>
  </div>
 </div></section>
@@ -1332,7 +1332,7 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
 
 <section id="limits"><div class="wrap">
  <h2>9　本文的局限</h2>
- <p>数字全部取自论文和官方代码，没有复现任何实验；论文与代码不一致处以代码为准。MultiGen、WorldWeaver、MASS、Khora 没有公开代码，MetaWorld 只公开了单人阶段，Agora-1 只有博客，这几篇的结构细节只能按论文或博客描述。11 篇中有 8 篇发表于 2026 年 5 月以后，结论可能随论文版本和代码更新而变化，例如 MIRA 的代码发布后结构又改过四次。</p>
+ <p>数字全部取自论文和官方代码，没有复现任何实验；论文与代码不一致处以代码为准。MultiGen、WorldWeaver、MASS、Khora 没有公开代码，MetaWorld 只公开了单人阶段，Agora-1 只有博客，这几篇的结构细节只能按论文或博客描述。11 篇中有 8 篇发表于 2026 年 5 月以后，结论可能随论文版本和代码更新而变化，例如 MIRA 的代码发布后模型结构或训练设置又改过四次。</p>
 </div></section>
 
 <section id="conclusion"><div class="wrap">

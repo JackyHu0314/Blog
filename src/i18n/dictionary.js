@@ -26,7 +26,7 @@ export const dict = {
     },
     journal: {
       title: '随记',
-      subtitle: '一些想法，一些情绪。写下来，就没那么乱了。',
+      subtitle: '一些胡思乱想',
       categories: {
         全部: '全部',
         情感: '情感',
@@ -92,7 +92,7 @@ export const dict = {
     },
     journal: {
       title: 'Journal',
-      subtitle: 'Thoughts and moods, written down so they feel a little less messy.',
+      subtitle: 'Some stray thoughts',
       categories: {
         全部: 'All',
         情感: 'Feelings',

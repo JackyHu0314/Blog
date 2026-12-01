@@ -45,7 +45,7 @@ export default function Projects() {
       </ol>
 
       <p className="listing-note">
-        <span>{lang === 'zh' ? '完整代码都在 GitHub 上' : 'Full source code is on GitHub'}</span>
+        <span>{lang === 'zh' ? '完整代码均发布于 GitHub' : 'Full source code is available on GitHub'}</span>
         <a href="https://github.com/JackyHu0314" target="_blank" rel="noopener noreferrer">All repositories ↗</a>
       </p>
     </article>

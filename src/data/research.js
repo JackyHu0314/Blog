@@ -3,7 +3,7 @@ export const research = [
     id: 6,
     title: { zh: '世界模型发展综述', en: 'World Model Survey' },
     abstract: {
-      zh: '几个玩家各自操作、每人一路第一人称画面的世界模型。按联合生成和分布式两条路线读了 11 篇：训练流程、结构细节、评测口径和选微调底座',
+      zh: '几个玩家各自操作、每人一路第一人称画面的世界模型。按联合生成与分布式两条路线读 11 篇：训练流程、结构细节、评测口径和选微调底座',
       en: 'World models where several players act at once and each sees a first-person view. Eleven papers read by route, joint versus distributed generation: training pipeline, architecture details, evaluation, and which one to fine-tune.',
     },
     status: '进行中',
@@ -14,7 +14,7 @@ export const research = [
     id: 5,
     title: { zh: 'WAM · 世界动作模型', en: 'WAM · World Action Models' },
     abstract: {
-      zh: '关注世界建模和动作策略怎么结合，在学 WAM 的模型结构、训练方法和闭环推理',
+      zh: '关注世界建模与动作策略的结合，学习 WAM 的模型结构、训练方法与闭环推理',
       en: 'Studying how world modeling connects to action policies, from model architecture and training to closed-loop inference',
     },
     status: '兴趣方向',
@@ -24,7 +24,7 @@ export const research = [
     id: 7,
     title: { zh: '3D 生成', en: '3D Generation' },
     abstract: {
-      zh: '主要关注三维资产的生成方法，mesh、3D Gaussian 这些表征还在加深理解',
+      zh: '主要关注三维资产的生成方法；mesh、3D Gaussian 等三维表征还在加深理解',
       en: 'Mainly interested in methods for generating 3D assets; still deepening my understanding of representations such as meshes and 3D Gaussians',
     },
     status: '兴趣方向',
@@ -34,7 +34,7 @@ export const research = [
     id: 1,
     title: { zh: '强化学习系统学习', en: 'Reinforcement Learning Study' },
     abstract: {
-      zh: 'MDP、Actor-Critic、PPO 和 SAC',
+      zh: 'MDP、Actor-Critic、PPO 与 SAC',
       en: 'MDPs, Actor-Critic, PPO, and SAC',
     },
     status: '已完成',
@@ -44,7 +44,7 @@ export const research = [
     id: 2,
     title: { zh: '深度学习基础', en: 'Deep Learning Foundations' },
     abstract: {
-      zh: '学完 CS231n，做了 PyTorch 基础项目',
+      zh: '完成 CS231n 与 PyTorch 基础项目',
       en: 'Completed CS231n and foundational PyTorch projects',
     },
     status: '已完成',

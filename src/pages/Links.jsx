@@ -58,7 +58,7 @@ export default function Links() {
       <header className="page-intro animate-block">
         <p className="page-kicker">Friends · Links</p>
         <h1 className="page-title">Links</h1>
-        <p className="page-description">{lang === 'zh' ? '朋友们的网站。' : 'Friends on the web.'}</p>
+        <p className="page-description">{lang === 'zh' ? '朋友们的网站' : 'Friends on the web'}</p>
       </header>
 
       <section className="links-section animate-block animate-block--delay" aria-labelledby="friends-title">
@@ -99,7 +99,7 @@ export default function Links() {
             <h2 id="apply-title">Apply</h2>
           </div>
           <div className="apply-heading-action">
-            <p>{lang === 'zh' ? '添加本站后，在下方留言。' : 'Add this site, then leave a comment below.'}</p>
+            <p>{lang === 'zh' ? '先加上本站，再在下面留言' : 'Add this site, then leave a comment below'}</p>
             <button type="button" onClick={copyAll}>
               {copied === 'all' ? (lang === 'zh' ? '已复制' : 'Copied') : (lang === 'zh' ? '复制全部' : 'Copy all')}
             </button>
@@ -125,9 +125,9 @@ export default function Links() {
           <div className="apply-rules">
             <p className="apply-rules__label">Before applying</p>
             <ol>
-              <li>{lang === 'zh' ? '请先添加本站。' : 'Add this site first.'}</li>
-              <li>{lang === 'zh' ? '网站可以正常访问。' : 'Keep your site accessible.'}</li>
-              <li>{lang === 'zh' ? '内容合法，无恶意跳转。' : 'Keep the content legal and free of malicious redirects.'}</li>
+              <li>{lang === 'zh' ? '先加上本站' : 'Add this site first'}</li>
+              <li>{lang === 'zh' ? '网站能正常访问' : 'Keep your site accessible'}</li>
+              <li>{lang === 'zh' ? '内容合法，没有恶意跳转' : 'Keep the content legal and free of malicious redirects'}</li>
             </ol>
             <p className="apply-rules__template">Name / Desc / Link / Avatar</p>
           </div>

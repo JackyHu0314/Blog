@@ -129,7 +129,7 @@ export default function JournalDetail() {
   if (!journal) {
     return (
       <div className="empty-page">
-        <p>{lang === 'zh' ? '没有找到这篇文章。' : 'This note could not be found.'}</p>
+        <p>{lang === 'zh' ? '没有找到这篇文章' : 'This note could not be found'}</p>
         <Link className="inline-link" to="/journal">← {lang === 'zh' ? '返回随记' : 'Back to notes'}</Link>
       </div>
     )

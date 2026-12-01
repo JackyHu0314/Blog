@@ -108,8 +108,8 @@ export default function Journal() {
       ) : (
         <p className="jr-empty animate-block animate-block--delay">
           {journals.length > 0
-            ? (lang === 'zh' ? '这个分类还没有文章。' : 'Nothing in this category yet.')
-            : (lang === 'zh' ? '还没有文章。' : 'Nothing here yet.')}
+            ? (lang === 'zh' ? '这个分类还没有文章' : 'Nothing in this category yet')
+            : (lang === 'zh' ? '还没有文章' : 'Nothing here yet')}
         </p>
       )}
     </article>

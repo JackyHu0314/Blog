@@ -9,7 +9,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 const copy = {
   archiveLabel: { zh: 'Music', en: 'Music' },
   title: { zh: '在听的歌', en: 'What I listen to' },
-  introduction: { zh: '最近常听的几首，还有 Apple Music 上的四个歌单。', en: 'A few songs on repeat lately, and four playlists from Apple Music.' },
+  introduction: { zh: '最近常听的几首，还有 Apple Music 上的四个歌单', en: 'A few songs on repeat lately, and four playlists from Apple Music' },
   recent: { zh: '最近在听', en: 'In rotation' },
   selectTrack: { zh: '查看歌曲', en: 'Select track' },
   openTrack: { zh: '在 B 站听', en: 'Listen on Bilibili' },

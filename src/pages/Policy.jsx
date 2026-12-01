@@ -11,7 +11,7 @@ export default function Policy() {
       <header className="page-intro animate-block">
         <p className="page-kicker">Site · Policy</p>
         <h1 className="page-title">Policy</h1>
-        <p className="page-description">{lang === 'zh' ? '版权与隐私说明。' : 'Copyright and privacy.'}</p>
+        <p className="page-description">{lang === 'zh' ? '版权和隐私说明' : 'Copyright and privacy'}</p>
       </header>
 
       <div className="policy-content animate-block animate-block--delay">

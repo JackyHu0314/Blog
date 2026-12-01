@@ -114,7 +114,7 @@ export default function SearchBox() {
               ))}
             </ul>
           ) : (
-            <p className="search-empty">{lang === 'zh' ? '没有找到相关文字。' : 'No matching writing found.'}</p>
+            <p className="search-empty">{lang === 'zh' ? '没有找到相关内容' : 'Nothing found'}</p>
           )}
         </div>
       )}

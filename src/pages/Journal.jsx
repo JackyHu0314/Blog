@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { journals } from '../data/journals'
 import { useLanguage } from '../context/LanguageContext'
+import { usePageTitle } from '../hooks/usePageTitle'
 import './JournalList.css'
 
 const categories = ['全部', '情感', '学业', '科研', '生活', '技术']
@@ -11,6 +12,7 @@ const byNewest = (a, b) => b.date.localeCompare(a.date)
 export default function Journal() {
   const [selected, setSelected] = useState('全部')
   const { lang, t, tr } = useLanguage()
+  usePageTitle('Journal')
 
   const counts = useMemo(() => {
     const result = { 全部: journals.length }
@@ -19,6 +21,9 @@ export default function Journal() {
     })
     return result
   }, [])
+
+  // "All" plus only the categories that have something in them.
+  const visibleCategories = categories.filter((category) => category === '全部' || counts[category])
 
   const groups = useMemo(() => {
     const list = selected === '全部'
@@ -51,7 +56,7 @@ export default function Journal() {
       </header>
 
       <div className="jr-filters animate-block animate-block--delay" role="group" aria-label={lang === 'zh' ? '按分类筛选' : 'Filter by category'}>
-        {categories.map((category) => (
+        {visibleCategories.map((category) => (
           <button
             key={category}
             type="button"

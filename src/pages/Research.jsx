@@ -1,5 +1,6 @@
 import { useLanguage } from '../context/LanguageContext'
 import { research } from '../data/research'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 const covers = [
   '/476777263_1172193671576886_484753037395174061_n.jpg',
@@ -10,14 +11,14 @@ const covers = [
   '/635673220_18556673077063026_4923267114466483920_n.jpg',
 ]
 
-const statusOrder = { '进行中': 0, '规划中': 1, '已完成': 2 }
+const statusOrder = { '进行中': 0, '兴趣方向': 1, '规划中': 2, '已完成': 3 }
 
 export default function Research() {
   const { t, tr } = useLanguage()
+  usePageTitle('Research')
   const ordered = [...research].sort(
     (a, b) => (statusOrder[a.status] ?? 1) - (statusOrder[b.status] ?? 1),
   )
-  const tags = [...new Set(research.flatMap((item) => item.tags))]
 
   return (
     <article className="listing-page research-page">
@@ -25,52 +26,36 @@ export default function Research() {
         <p className="page-kicker">Current Focus</p>
         <h1 className="page-title">{t('research.title')}</h1>
         <p className="page-description">{t('research.subtitle')}</p>
+        <p className="page-summary">Path · Deep Learning → Robot Learning → World Models</p>
       </header>
 
-      <div className="listing-layout animate-block animate-block--delay">
-        <main className="post-card-list">
-          {ordered.map((item, index) => {
-            // Cards with a link (a standalone survey page under public/) open it in the same tab.
-            const Card = item.link ? 'a' : 'article'
-            return (
-            <Card className="post-card research-card" key={item.id} {...(item.link ? { href: item.link } : {})}>
-              <div className="post-card__copy">
-                <div className="meta-line">
+      <ol className="entry-list animate-block animate-block--delay">
+        {ordered.map((item, index) => {
+          // Rows with a link (a standalone survey page under public/) open it in the same tab.
+          const Row = item.link ? 'a' : 'article'
+          return (
+            <li key={item.id}>
+              <Row className="entry-row" {...(item.link ? { href: item.link } : {})}>
+                <p className="entry-row__rail">
+                  <span className="entry-row__index">{String(index + 1).padStart(2, '0')}</span>
                   <span className={`research-status status-${item.status}`}>{t(`research.status.${item.status}`)}</span>
-                  <span>{String(index + 1).padStart(2, '0')}</span>
-                  {item.link && <span>{tr({ zh: '阅读综述 →', en: 'Read the survey →' })}</span>}
+                </p>
+                <div className="entry-row__copy">
+                  <h2>{tr(item.title)}</h2>
+                  {item.abstract ? <p>{tr(item.abstract)}</p> : null}
+                  <div className="tag-list">
+                    {item.tags.map((tag) => <span key={tag}>{tag}</span>)}
+                  </div>
+                  {item.link && <p className="entry-row__more">{tr({ zh: '阅读综述 →', en: 'Read the survey →' })}</p>}
                 </div>
-                <h2>{tr(item.title)}</h2>
-                <p>{tr(item.abstract)}</p>
-                <div className="tag-list">
-                  {item.tags.map((tag) => <span key={tag}>{tag}</span>)}
+                <div className="entry-row__thumb" aria-hidden="true">
+                  <img src={covers[index]} alt="" loading="lazy" />
                 </div>
-              </div>
-              <div className="post-card__cover" aria-hidden="true">
-                <img src={covers[index]} alt="" loading="lazy" />
-              </div>
-            </Card>
-            )
-          })}
-        </main>
-
-        <aside className="listing-sidebar">
-          <section>
-            <h2>Path</h2>
-            <ol className="sidebar-steps">
-              <li><span>01</span>Deep Learning</li>
-              <li><span>02</span>Robot Learning</li>
-              <li><span>03</span>WAM / VLA</li>
-            </ol>
-          </section>
-          <section>
-            <h2>Topics</h2>
-            <div className="sidebar-tags">
-              {tags.map((tag) => <span key={tag}>{tag}</span>)}
-            </div>
-          </section>
-        </aside>
-      </div>
+              </Row>
+            </li>
+          )
+        })}
+      </ol>
     </article>
   )
 }

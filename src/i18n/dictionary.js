@@ -38,10 +38,10 @@ export const dict = {
     },
     about: {
       title: 'About',
-      tagline: 'Mathematics / WAM · VLA',
+      tagline: 'Mathematics / World Models',
       intro: 'Profile',
       introBody:
-        '读数学，也做一点 AI。偶尔在这里写点东西。',
+        '读数学，也做世界模型。偶尔在这里写点东西。',
       interests: 'Interests',
       interestsBody: '编程、深度学习、阅读、摄影、篮球和音乐。',
       skills: 'Stack',
@@ -57,9 +57,10 @@ export const dict = {
     },
     research: {
       title: 'Research',
-      subtitle: 'Robot Learning · WAM / VLA',
+      subtitle: 'Robot Learning · World Models',
       status: {
         进行中: '进行中',
+        兴趣方向: '兴趣方向',
         已完成: '已完成',
         规划中: '规划中',
       },
@@ -104,10 +105,10 @@ export const dict = {
     },
     about: {
       title: 'About Me',
-      tagline: 'Mathematics / WAM · VLA',
+      tagline: 'Mathematics / World Models',
       intro: 'Profile',
       introBody:
-        "Studying math, doing a bit of AI. I write here now and then.",
+        "Studying math, working on world models. I write here now and then.",
       interests: 'Interests',
       interestsBody: 'Programming, deep learning, reading, photography, basketball, and music.',
       skills: 'Stack',
@@ -123,9 +124,10 @@ export const dict = {
     },
     research: {
       title: 'Research',
-      subtitle: 'Robot Learning · WAM / VLA',
+      subtitle: 'Robot Learning · World Models',
       status: {
         进行中: 'In progress',
+        兴趣方向: 'Interest',
         已完成: 'Completed',
         规划中: 'Planned',
       },

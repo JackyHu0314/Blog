@@ -1,4 +1,5 @@
 import { useLanguage } from '../context/LanguageContext'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 const skills = ['Python', 'C++', 'C', 'Bash', 'Git', 'PyTorch', 'Deep Learning', 'React', 'Adobe Premiere Pro']
 
@@ -11,6 +12,7 @@ const links = [
 
 export default function About() {
   const { t, lang } = useLanguage()
+  usePageTitle('About')
 
   return (
     <article className="about-page">
@@ -28,7 +30,7 @@ export default function About() {
             <h2>Jacky Hu</h2>
             <p>{lang === 'zh' ? '西安交通大学数学学院 · 本科在读' : 'School of Mathematics, Xi’an Jiaotong University'}</p>
           </div>
-          <span className="status-dot"><i aria-hidden="true" />WAM / VLA</span>
+          <span className="status-dot"><i aria-hidden="true" />World Models</span>
         </section>
 
         <section className="about-section" aria-labelledby="about-intro-title">

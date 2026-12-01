@@ -3,6 +3,7 @@ import CommentSection from '../components/CommentSection'
 import { useLanguage } from '../context/LanguageContext'
 import { friends } from '../data/friends'
 import './Links.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 const siteInfo = [
   { key: 'name', label: 'Name', value: "Jacky's Blog" },
@@ -35,6 +36,7 @@ function FriendAvatar({ friend }) {
 
 export default function Links() {
   const { lang } = useLanguage()
+  usePageTitle('Links')
   const [copied, setCopied] = useState('')
 
   const copyValue = async (key, value) => {

@@ -4,6 +4,7 @@ import { useLanguage } from '../context/LanguageContext'
 import { musicPlaylists, musicTracks } from '../data/music'
 import { journals } from '../data/journals'
 import './Music.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 const copy = {
   archiveLabel: { zh: 'Music', en: 'Music' },
@@ -73,6 +74,7 @@ function Playlist({ playlist, index }) {
 
 export default function Music() {
   const { tr } = useLanguage()
+  usePageTitle('Music')
   const [selectedId, setSelectedId] = useState(() => (musicTracks.find((track) => track.featured) ?? musicTracks[0]).id)
   const selectedTrack = musicTracks.find((track) => track.id === selectedId)
 

@@ -1,5 +1,6 @@
 import { projects } from '../data/projects'
 import { useLanguage } from '../context/LanguageContext'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 const covers = [
   '/470494883_18474095842063026_901716736404074832_n.jpg',
@@ -10,7 +11,7 @@ const covers = [
 
 export default function Projects() {
   const { t, tr, lang } = useLanguage()
-  const tags = [...new Set(projects.flatMap((project) => project.tags))]
+  usePageTitle('Projects')
 
   return (
     <article className="listing-page">
@@ -20,44 +21,33 @@ export default function Projects() {
         <p className="page-description">{t('projects.subtitle')}</p>
       </header>
 
-      <div className="listing-layout animate-block animate-block--delay">
-        <main className="post-card-list">
-          {projects.map((project, index) => (
-            <a key={project.id} href={project.link} className="post-card" target="_blank" rel="noopener noreferrer">
-              <div className="post-card__copy">
-                <div className="meta-line">
-                  <span>{tr(project.date)}</span>
-                  <span>{String(index + 1).padStart(2, '0')}</span>
-                </div>
+      <ol className="entry-list animate-block animate-block--delay">
+        {projects.map((project, index) => (
+          <li key={project.id}>
+            <a href={project.link} className="entry-row" target="_blank" rel="noopener noreferrer">
+              <p className="entry-row__rail">
+                <span className="entry-row__index">{String(index + 1).padStart(2, '0')}</span>
+                <span>{tr(project.date)}</span>
+              </p>
+              <div className="entry-row__copy">
                 <h2>{tr(project.title)}</h2>
                 <p>{tr(project.description)}</p>
                 <div className="tag-list">
-                  {project.tags.slice(0, 4).map((tag) => <span key={tag}>{tag}</span>)}
+                  {project.tags.map((tag) => <span key={tag}>{tag}</span>)}
                 </div>
               </div>
-              <div className="post-card__cover" aria-hidden="true">
+              <div className="entry-row__thumb" aria-hidden="true">
                 <img src={covers[index]} alt="" loading="lazy" />
               </div>
             </a>
-          ))}
-        </main>
+          </li>
+        ))}
+      </ol>
 
-        <aside className="listing-sidebar">
-          <section>
-            <h2>Notes</h2>
-            <p>{lang === 'zh' ? '完整代码均发布于 GitHub。' : 'Full source code is available on GitHub.'}</p>
-          </section>
-          <section>
-            <h2>Stack</h2>
-            <div className="sidebar-tags">
-              {tags.slice(0, 12).map((tag) => <span key={tag}>{tag}</span>)}
-            </div>
-          </section>
-          <a className="sidebar-link-card" href="https://github.com/JackyHu0314" target="_blank" rel="noopener noreferrer">
-            <span>GitHub</span><strong>All repositories ↗</strong>
-          </a>
-        </aside>
-      </div>
+      <p className="listing-note">
+        <span>{lang === 'zh' ? '完整代码均发布于 GitHub。' : 'Full source code is available on GitHub.'}</span>
+        <a href="https://github.com/JackyHu0314" target="_blank" rel="noopener noreferrer">All repositories ↗</a>
+      </p>
     </article>
   )
 }

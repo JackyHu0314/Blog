@@ -1,25 +1,27 @@
-import { useLayoutEffect } from 'react'
-import { Link, Outlet, useLocation, useNavigationType } from 'react-router-dom'
+import { Fragment, useLayoutEffect } from 'react'
+import { Link, useNavigationType } from 'react-router-dom'
 import Navbar from '../components/Navbar'
 import GradientBackground from '../components/GradientBackground'
-import PageLoader from '../components/PageLoader'
 import SocialLinks from '../components/SocialLinks'
 
-export default function MainLayout() {
-  const { pathname } = useLocation()
+// `pageKey` is the path of the page on screen; `leaving` is true while it fades out
+// ahead of a route change (see usePageTransition).
+export default function MainLayout({ children, pageKey, leaving }) {
   const navigationType = useNavigationType()
 
   useLayoutEffect(() => {
     if (navigationType !== 'POP') window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-  }, [pathname, navigationType])
+    // Scroll when the page on screen changes, not when the navigation starts.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pageKey])
 
   return (
     <div className="site-shell">
       <GradientBackground />
-      <PageLoader />
       <Navbar />
-      <main className="site-main">
-        <Outlet />
+      <main className={`site-main${leaving ? ' is-leaving' : ''}`}>
+        {/* Keyed so each page mounts fresh and its entrance plays again. */}
+        <Fragment key={pageKey}>{children}</Fragment>
       </main>
       <footer className="site-footer">
         <div className="site-footer-inner">

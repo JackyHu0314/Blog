@@ -1,8 +1,10 @@
 import { useLanguage } from '../context/LanguageContext'
 import './Policy.css'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 export default function Policy() {
   const { lang } = useLanguage()
+  usePageTitle('Policy')
 
   return (
     <article className="policy-page">

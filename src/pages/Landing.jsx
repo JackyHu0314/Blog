@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom'
 import { useLanguage } from '../context/LanguageContext'
 import { journals } from '../data/journals'
 import { musicTracks } from '../data/music'
+import StillImage from '../components/StillImage'
+import Reveal from '../components/Reveal'
+import { usePageTitle } from '../hooks/usePageTitle'
 
 // Chooses the journal whose photo opens the home page as a full-bleed still.
 // `entries` is the journals array; each may carry `image: { src, alt, width, height }`.
@@ -18,6 +21,7 @@ function pickHeroJournal(entries) {
 
 export default function Landing() {
   const { lang, tr, t } = useLanguage()
+  usePageTitle(null)
 
   const hero = useMemo(() => pickHeroJournal(journals), [])
   const featuredTrack = musicTracks.find((track) => track.featured) ?? musicTracks[0]
@@ -45,55 +49,83 @@ export default function Landing() {
 
   return (
     <article className="home-page home-page--cinema">
-      <Link className="cine-hero animate-block" to={still.to}>
-        <img src={still.src} alt={still.alt} fetchPriority="high" />
+      <Link className="cine-hero" to={still.to}>
+        <StillImage src={still.src} alt={still.alt} fetchPriority="high" />
         <div className="cine-hero-caption">
           <p className="cine-kicker">{still.kicker}</p>
           <h1>{still.title}</h1>
         </div>
       </Link>
 
-      <header className="cine-intro animate-block animate-block--delay">
-        <p className="cine-kicker">Jacky Hu · Mathematics, XJTU</p>
-        <p className="cine-intro-text">{t('about.introBody')}</p>
-        <div className="cine-links" aria-label={lang === 'zh' ? '个人链接' : 'Profile links'}>
-          <a href="https://github.com/JackyHu0314" target="_blank" rel="noopener noreferrer">GitHub</a>
-          <a href="https://www.xiaohongshu.com/search_result?keyword=JackyUnique" target="_blank" rel="noopener noreferrer">JackyUnique</a>
-          <a href="mailto:jackyhu2008.03.14@gmail.com">Email</a>
-          <Link to="/about">About</Link>
+      <header className="cine-intro animate-block animate-block--late">
+        <div className="cine-intro-lead">
+          <p className="cine-kicker">Jacky Hu · Mathematics, XJTU</p>
+          <div className="cine-links" aria-label={lang === 'zh' ? '个人链接' : 'Profile links'}>
+            <a href="https://github.com/JackyHu0314" target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://www.xiaohongshu.com/search_result?keyword=JackyUnique" target="_blank" rel="noopener noreferrer">JackyUnique</a>
+            <a href="mailto:jackyhu2008.03.14@gmail.com">Email</a>
+            <Link to="/about">About</Link>
+          </div>
         </div>
+        <p className="cine-now">
+          <span className="cine-kicker">Now</span>
+          {lang === 'zh' ? '机器人学习（世界模型）、视频生成、图像生成' : 'Robot learning (world models), video generation, image generation'}
+        </p>
       </header>
 
-      <div className="cine-columns animate-block animate-block--delay">
-        <section aria-labelledby="home-journal-title">
+      <Reveal as="section" className="cine-section" aria-labelledby="home-journal-title">
+        <div className="cine-section-head">
           <h2 id="home-journal-title" className="cine-kicker">Journal</h2>
-          <div className="cine-posts">
-            {recent.map((journal) => (
-              <Link className="cine-post" to={`/journal/${journal.id}`} key={journal.id}>
-                <h3>{tr(journal.title)}</h3>
-                <p>
-                  <time dateTime={journal.date}>{journal.date.replaceAll('-', '.')}</time>
-                  <span aria-hidden="true"> · </span>
-                  {tr(journal.excerpt)}
-                </p>
-              </Link>
-            ))}
-          </div>
           <Link className="cine-more" to="/journal">{lang === 'zh' ? '全部随记' : 'All notes'} →</Link>
-        </section>
+        </div>
+        <div className="cine-stills">
+          {recent.map((journal) => (
+            <Link className="cine-still" to={`/journal/${journal.id}`} key={journal.id}>
+              {journal.image ? (
+                <div className="cine-still-frame" aria-hidden="true">
+                  <img src={journal.image.src} alt="" loading="lazy" decoding="async" />
+                </div>
+              ) : null}
+              <p className="cine-still-meta">
+                <time dateTime={journal.date}>{journal.date.replaceAll('-', '.')}</time>
+                <span aria-hidden="true">·</span>
+                <span>{t(`journal.categories.${journal.category}`)}</span>
+              </p>
+              <h3>{tr(journal.title)}</h3>
+              <p className="cine-still-excerpt">{tr(journal.excerpt)}</p>
+            </Link>
+          ))}
+        </div>
+      </Reveal>
 
-        <section aria-labelledby="home-listening-title">
+      <Reveal as="section" className="cine-section" aria-labelledby="home-listening-title">
+        <div className="cine-section-head">
           <h2 id="home-listening-title" className="cine-kicker">Listening room</h2>
-          <Link className="cine-listening" to="/music">
-            {lang === 'zh' ? '喜欢 Hayd' : 'I like Hayd'}
-            <span aria-hidden="true"> →</span>
+          <Link className="cine-more" to="/music">{lang === 'zh' ? '喜欢 Hayd' : 'I like Hayd'} →</Link>
+        </div>
+        <div className="cine-room">
+          <Link className="cine-room-cover" to="/music" tabIndex={-1} aria-hidden="true">
+            <img src={featuredTrack.cover} alt="" loading="lazy" decoding="async" />
           </Link>
-          <p className="cine-now">
-            <span className="cine-kicker">Now</span>
-            {lang === 'zh' ? '机器人学习（WAM / VLA）、视频生成、图像生成' : 'Robot learning (WAM / VLA), video generation, image generation'}
-          </p>
-        </section>
-      </div>
+          <div className="cine-room-copy">
+            <h3><Link to="/music">{tr(featuredTrack.title)}</Link></h3>
+            <p className="cine-room-artist">{tr(featuredTrack.artist)}</p>
+            {tr(featuredTrack.note) ? <p className="cine-room-note">{tr(featuredTrack.note)}</p> : null}
+          </div>
+          <div className="cine-room-rotation">
+            <p className="cine-kicker">{lang === 'zh' ? '最近在听' : 'In rotation'}</p>
+            <ol className="cine-tracks">
+              {musicTracks.map((track, index) => (
+                <li key={track.id}>
+                  <span>{String(index + 1).padStart(2, '0')}</span>
+                  <strong>{tr(track.title)}</strong>
+                  <small>{tr(track.artist)}</small>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </Reveal>
     </article>
   )
 }

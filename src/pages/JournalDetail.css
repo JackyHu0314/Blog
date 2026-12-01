@@ -7,7 +7,7 @@
 
 .cine-hero.cine-hero--still img,
 .cine-hero.cine-hero--still:hover img {
-  filter: grayscale(0.3) contrast(1.05) brightness(0.72);
+  filter: var(--still-grade);
   transform: none;
   transition: none;
 }
@@ -92,13 +92,89 @@
   font-size: 1.0625rem;
 }
 
+/* Pull quote: larger display serif under a short rule, no box and no side bar. */
 .detail-page--cinema .article-quote {
-  margin: 1.8em 0;
-  padding: 0.1em 0 0.1em 1.25em;
-  border-left: 1px solid var(--color-card-border);
+  margin: 2.75em 0;
+  padding: 0;
+  border-left: 0;
   background: none;
+  color: var(--color-text-primary);
+  font-family: var(--font-display);
+  font-size: 1.375em;
+  font-style: normal;
+  line-height: 1.7;
+  text-wrap: pretty;
+}
+
+.detail-page--cinema .article-quote::before {
+  display: block;
+  width: 2rem;
+  height: 1px;
+  margin-bottom: 1.2em;
+  background: var(--color-accent);
+  content: "";
+}
+
+/* The end of the note: a signature and date, then the neighbouring notes. */
+.detail-page--cinema .article-end {
+  margin-top: 4rem;
+}
+
+.detail-page--cinema .article-signoff {
+  display: grid;
+  justify-items: end;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.detail-page--cinema .article-signoff-name {
+  font-family: "Mrs Saint Delafield", "Snell Roundhand", "Apple Chancery", cursive;
+  font-size: 2.5rem;
+  line-height: 1;
+}
+
+.detail-page--cinema .article-signoff time {
   color: var(--color-text-secondary);
-  font-style: italic;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.08em;
+}
+
+.detail-page--cinema .article-pager {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  margin-top: 3.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-card-border);
+}
+
+.detail-page--cinema .article-pager-link {
+  display: grid;
+  gap: 0.6rem;
+  align-content: start;
+  text-decoration: none;
+}
+
+.detail-page--cinema .article-pager-link--next {
+  justify-items: end;
+  text-align: right;
+}
+
+.detail-page--cinema .article-pager-link strong {
+  font-family: var(--font-serif);
+  font-size: 1.125rem;
+  font-weight: 400;
+  line-height: 1.5;
+  transition: color var(--dur-base) ease;
+}
+
+.detail-page--cinema .article-pager-link:hover strong {
+  color: var(--color-accent);
+}
+
+.detail-page--cinema .comment-section {
+  margin-top: 4.5rem;
 }
 
 /* Soundtrack: a thin-ruled credit line rather than a box. */

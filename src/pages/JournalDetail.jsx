@@ -4,6 +4,8 @@ import { useLanguage } from '../context/LanguageContext'
 import TableOfContents from '../components/TableOfContents'
 import CommentSection from '../components/CommentSection'
 import HaydRecommend from '../components/HaydRecommend'
+import StillImage from '../components/StillImage'
+import { usePageTitle } from '../hooks/usePageTitle'
 import './JournalPhoto.css'
 import './JournalDetail.css'
 
@@ -122,6 +124,7 @@ export default function JournalDetail() {
   const { id } = useParams()
   const { tr, t, lang } = useLanguage()
   const journal = journals.find((item) => String(item.id) === String(id))
+  usePageTitle(journal ? tr(journal.title) : null)
 
   if (!journal) {
     return (
@@ -141,11 +144,17 @@ export default function JournalDetail() {
   const squash = (text) => text.replace(/\s+/g, '')
   const showLede = excerpt && !squash(tr(journal.body)).startsWith(squash(excerpt).slice(0, 24))
 
+  // Neighbours in date order, for the pager under the sign-off.
+  const ordered = [...journals].sort((a, b) => a.date.localeCompare(b.date))
+  const position = ordered.findIndex((item) => item.id === journal.id)
+  const previous = ordered[position - 1] ?? null
+  const next = ordered[position + 1] ?? null
+
   return (
-    <article className={`detail-page detail-page--cinema animate-block${journal.image ? ' has-still' : ''}`}>
+    <article className={`detail-page detail-page--cinema${journal.image ? ' has-still' : ''}`}>
       {journal.image ? (
         <figure className="cine-hero cine-hero--still">
-          <img
+          <StillImage
             src={journal.image.src}
             alt={tr(journal.image.alt)}
             width={journal.image.width}
@@ -160,7 +169,7 @@ export default function JournalDetail() {
         </figure>
       ) : null}
 
-      <div className="detail-layout">
+      <div className={`detail-layout animate-block${journal.image ? ' animate-block--late' : ''}`}>
         <main className="detail-article">
           <Link to="/journal" className="article-back cine-kicker">← {lang === 'zh' ? '随记' : 'Journal'}</Link>
 
@@ -176,6 +185,30 @@ export default function JournalDetail() {
 
           <HaydRecommend song={journal.song} />
           <div className="article-body">{renderBody(parsed.blocks)}</div>
+
+          <footer className="article-end">
+            <p className="article-signoff">
+              <span className="article-signoff-name">Jacky Hu</span>
+              <time dateTime={journal.date}>{journal.date.replaceAll('-', '.')}</time>
+            </p>
+            {previous || next ? (
+              <nav className="article-pager" aria-label={lang === 'zh' ? '相邻的随记' : 'Neighbouring notes'}>
+                {previous ? (
+                  <Link className="article-pager-link" to={`/journal/${previous.id}`}>
+                    <span className="cine-kicker">← {lang === 'zh' ? '上一篇' : 'Previous'}</span>
+                    <strong>{tr(previous.title)}</strong>
+                  </Link>
+                ) : <span aria-hidden="true" />}
+                {next ? (
+                  <Link className="article-pager-link article-pager-link--next" to={`/journal/${next.id}`}>
+                    <span className="cine-kicker">{lang === 'zh' ? '下一篇' : 'Next'} →</span>
+                    <strong>{tr(next.title)}</strong>
+                  </Link>
+                ) : null}
+              </nav>
+            ) : null}
+          </footer>
+
           <CommentSection articleId={`journal:${journal.id}`} />
         </main>
 

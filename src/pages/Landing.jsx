@@ -73,6 +73,7 @@ export default function Landing() {
         </p>
       </header>
 
+      {recent.length > 0 ? (
       <Reveal as="section" className="cine-section" aria-labelledby="home-journal-title">
         <div className="cine-section-head">
           <h2 id="home-journal-title" className="cine-kicker">Journal</h2>
@@ -97,6 +98,7 @@ export default function Landing() {
           ))}
         </div>
       </Reveal>
+      ) : null}
 
       <Reveal as="section" className="cine-section" aria-labelledby="home-listening-title">
         <div className="cine-section-head">

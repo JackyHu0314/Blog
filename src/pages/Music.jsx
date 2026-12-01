@@ -152,15 +152,17 @@ export default function Music() {
         </ol>
       </section>
 
-      <aside className="music-journal" aria-labelledby="music-journal-title">
-        <h2 id="music-journal-title">{tr(copy.fromJournal)}</h2>
-        {journals.slice(0, 2).map((journal) => (
-          <Link key={journal.id} to={`/journal/${journal.id}`}>
-            <span>{tr(journal.title)}</span>
-            <time dateTime={journal.date}>{journal.date.replaceAll('-', '.')}</time>
-          </Link>
-        ))}
-      </aside>
+      {journals.length > 0 ? (
+        <aside className="music-journal" aria-labelledby="music-journal-title">
+          <h2 id="music-journal-title">{tr(copy.fromJournal)}</h2>
+          {journals.slice(0, 2).map((journal) => (
+            <Link key={journal.id} to={`/journal/${journal.id}`}>
+              <span>{tr(journal.title)}</span>
+              <time dateTime={journal.date}>{journal.date.replaceAll('-', '.')}</time>
+            </Link>
+          ))}
+        </aside>
+      ) : null}
     </article>
   )
 }

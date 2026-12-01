@@ -52,9 +52,10 @@ export default function Journal() {
         <p className="jr-lede">
           {t('journal.subtitle')}
         </p>
-        <p className="jr-summary">{summary}</p>
+        {journals.length > 0 ? <p className="jr-summary">{summary}</p> : null}
       </header>
 
+      {journals.length > 0 ? (
       <div className="jr-filters animate-block animate-block--delay" role="group" aria-label={lang === 'zh' ? '按分类筛选' : 'Filter by category'}>
         {visibleCategories.map((category) => (
           <button
@@ -69,6 +70,7 @@ export default function Journal() {
           </button>
         ))}
       </div>
+      ) : null}
 
       {groups.length > 0 ? (
         <div className="jr-groups animate-block animate-block--delay">
@@ -104,7 +106,11 @@ export default function Journal() {
           ))}
         </div>
       ) : (
-        <p className="jr-empty">{lang === 'zh' ? '这个分类还没有文章。' : 'Nothing in this category yet.'}</p>
+        <p className="jr-empty animate-block animate-block--delay">
+          {journals.length > 0
+            ? (lang === 'zh' ? '这个分类还没有文章。' : 'Nothing in this category yet.')
+            : (lang === 'zh' ? '还没有文章。' : 'Nothing here yet.')}
+        </p>
       )}
     </article>
   )

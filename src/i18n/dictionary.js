@@ -41,7 +41,7 @@ export const dict = {
       tagline: 'Mathematics / World Models',
       intro: 'Profile',
       introBody:
-        '数学、世界模型、写作',
+        '数学、世界模型',
       interests: 'Interests',
       interestsBody: '编程、深度学习、阅读、摄影、篮球和音乐',
       skills: 'Stack',
@@ -108,7 +108,7 @@ export const dict = {
       tagline: 'Mathematics / World Models',
       intro: 'Profile',
       introBody:
-        'Math, world models, writing',
+        'Math, world models',
       interests: 'Interests',
       interestsBody: 'Programming, deep learning, reading, photography, basketball, and music',
       skills: 'Stack',

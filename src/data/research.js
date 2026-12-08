@@ -11,6 +11,18 @@ export const research = [
     link: '/surveys/multiplayer-world-models/',
   },
   {
+    id: 8,
+    title: { zh: 'Multics 复现', en: 'Multics Reproduction' },
+    abstract: {
+      zh: '用官方 4 人权重在 8 张 RTX 5090 上复现多人世界模型 Multics：生成结果、一致性评测、分组与通信消融、转身回看的记忆测试',
+      en: 'Reproducing the multiplayer world model Multics with the official 4-player weights on 8 RTX 5090s: generated samples, consistency evaluation, grouping and communication ablations, and a turn-away-and-back memory test.',
+    },
+    status: '进行中',
+    tags: ['World Models', 'Multi-Agent', 'Reproduction', 'Evaluation'],
+    link: '/surveys/multics-repro/',
+    more: { zh: '看复现结果 →', en: 'See the results →' },
+  },
+  {
     id: 5,
     title: { zh: 'WAM · 世界动作模型', en: 'WAM · World Action Models' },
     abstract: {

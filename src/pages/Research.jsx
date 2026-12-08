@@ -46,7 +46,7 @@ export default function Research() {
                   <div className="tag-list">
                     {item.tags.map((tag) => <span key={tag}>{tag}</span>)}
                   </div>
-                  {item.link && <p className="entry-row__more">{tr({ zh: '阅读综述 →', en: 'Read the survey →' })}</p>}
+                  {item.link && <p className="entry-row__more">{tr(item.more ?? { zh: '阅读综述 →', en: 'Read the survey →' })}</p>}
                 </div>
                 <div className="entry-row__thumb" aria-hidden="true">
                   <img src={covers[index]} alt="" loading="lazy" />

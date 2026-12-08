@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multics 复现结果</title>
+<style>
+  :root {
+    --bg: #faf9f5; --card: #ffffff; --ink: #1f1e1d; --muted: #6b6760; --line: #e8e4da;
+    --clay: #c96442; --clay-soft: #f4e6df; --ok: #4f7a4f; --ok-soft: #e7efe4; --wait: #9a7b2f; --wait-soft: #f6eedb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.65 -apple-system, "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 48px 28px 96px; }
+  h1, h2, h3 { font-family: "Songti SC", "STSong", Georgia, serif; font-weight: 600; letter-spacing: .01em; }
+  h1 { font-size: 34px; margin: 0 0 6px; }
+  h2 { font-size: 24px; margin: 56px 0 16px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  h2 .no { color: var(--clay); margin-right: 10px; }
+  h3 { font-size: 18px; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0; }
+  .order { margin-top: 18px; padding: 12px 16px; background: var(--clay-soft); border-radius: 10px; font-size: 15px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 24px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .tile b { display: block; font-family: "Songti SC", Georgia, serif; font-size: 28px; color: var(--clay); line-height: 1.2; }
+  .tile span { color: var(--muted); font-size: 14px; }
+  .cards { display: grid; gap: 14px; }
+  .c2 { grid-template-columns: repeat(2, 1fr); } .c3 { grid-template-columns: repeat(3, 1fr); } .c4 { grid-template-columns: repeat(4, 1fr); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .card p { margin: 4px 0; font-size: 15px; }
+  .card .k { color: var(--muted); display: inline-block; min-width: 3.2em; }
+  .card.hit { border-color: var(--clay); box-shadow: inset 3px 0 0 var(--clay); }
+  .tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; }
+  .tag.ok { background: var(--ok-soft); color: var(--ok); } .tag.wait { background: var(--wait-soft); color: var(--wait); }
+  .tag.bad { background: var(--clay-soft); color: var(--clay); }
+  table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; font-size: 15px; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f3f0e8; font-weight: 600; }
+  tr:last-child td { border-bottom: none; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .player { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .player video { width: 100%; border-radius: 8px; background: #111; display: block; max-height: 70vh; }
+  .switch { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0 6px; align-items: center; }
+  .switch .lab { color: var(--muted); font-size: 13px; margin-right: 2px; }
+  .switch .gap { width: 14px; }
+  .switch button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--ink);
+                   padding: 6px 12px; border-radius: 999px; cursor: pointer; }
+  .switch button.on { background: var(--clay); border-color: var(--clay); color: #fff; }
+  .cap { color: var(--muted); font-size: 14px; margin: 6px 2px 0; }
+  .cap b { color: var(--ink); font-weight: 600; }
+  figure { margin: 0; } figure img { width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 6px; }
+  .note { color: var(--muted); font-size: 14px; }
+  .bar { height: 8px; background: var(--clay); border-radius: 4px; opacity: .8; }
+  a { color: var(--clay); }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 13px; background: #f1ede4; padding: 1px 5px; border-radius: 4px; }
+  @media (max-width: 820px) { .tiles, .c2, .c3, .c4 { grid-template-columns: 1fr; } }
+  .mem { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .mem .row { display: flex; align-items: center; gap: 12px; margin: 8px 0; }
+  .mem .lab { width: 3em; font-weight: 600; }
+  .mem .track { flex: 1; display: flex; height: 26px; }
+  .mem .seg { background: var(--clay); color: #fff; font-size: 12px; display: flex; align-items: center; justify-content: center;
+              border-right: 2px solid var(--card); font-variant-numeric: tabular-nums; }
+  .mem .seg.s2 { background: #d98a6c; }
+  .mem .seg:first-child { border-radius: 5px 0 0 5px; } .mem .seg:last-child { border-radius: 0 5px 5px 0; border-right: none; }
+  .mem .tot { width: 10.5em; text-align: right; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+  h3 + table, h3 + .mem { margin-top: 10px; }
+  .src { display: inline-block; font-size: 12px; line-height: 1.5; padding: 0 7px; border-radius: 999px; margin-left: 6px; vertical-align: 2px; font-family: -apple-system, "PingFang SC", sans-serif; font-weight: 500; white-space: nowrap; }
+  .src.me { background: var(--clay-soft); color: var(--clay); }
+  .src.pa { background: #e9e6f2; color: #5b5486; }
+  .legend { margin-top: 10px; font-size: 14px; color: var(--muted); }
+  .errs { display: grid; gap: 14px; }
+  .err { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; }
+  .err img { width: 100%; border-radius: 8px; display: block; }
+  .err p { margin: 4px 2px; font-size: 15px; }
+  .err .where { color: var(--muted); font-size: 13px; margin-top: 8px; }
+  .err .k { color: var(--muted); display: inline-block; min-width: 2.6em; }
+  .err .k.bad { color: var(--clay); font-weight: 600; }
+  .cov { table-layout: fixed; }
+  .cov td, .cov th { font-variant-numeric: tabular-nums; }
+  .cov small { color: var(--muted); font-size: 13px; }
+  .cov .tag { margin: 0 6px 0 0; white-space: nowrap; vertical-align: 1px; }
+  .cov tr.grp td { background: #f6f3ec; color: var(--muted); font-size: 13px; font-weight: 600; padding: 6px 14px; }
+  table.txt { table-layout: fixed; }
+  table.txt td.num, .cov td { white-space: normal; overflow-wrap: anywhere; }
+  table.txt td:first-child { font-weight: 500; }
+  table small { color: var(--muted); font-size: 13px; font-weight: 400; }
+  td b + .src, td b + br { }
+  .thin { color: var(--muted); background: #f6f3ec; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Multics 复现结果</h1>
+<p class="sub">Multics: Generative Multi-Player World Model with Hierarchical Communication（arXiv 2610.17201）· 官方 4 人权重 · 2026-12-05 起，12-07 更新</p>
+
+<p class="legend">数字来源：<span class="src me">本次测</span> 这次在 8 张 RTX 5090 上跑出来的　<span class="src pa">论文测</span> 论文表格里的　<span class="src pa">官方 README 测</span> 官方仓库 README 里写的</p>
+
+<h2 style="margin-top:28px">摘要</h2>
+
+<h3>样本：真实录像 vs 生成<span class="src me">本次测</span></h3>
+<div class="player">
+  <video id="rg" controls muted loop playsinline preload="metadata" src="repro/results/4players/video1_real_vs_gen.mp4" poster="repro/results/4players/video1_real_vs_gen_preview.jpg"></video>
+  <div class="switch" id="rgsw">
+    <span class="lab">4 人</span>
+    <button class="on" data-v="1">示例 1</button><button data-v="2">示例 2</button><button data-v="3">示例 3</button><button data-v="4">示例 4</button><button data-v="5">示例 5</button>
+  </div>
+  <p class="cap">上行：真实录像（real）；下行：生成（generated）。同一段输入，列是 1–4 号玩家，8.25 秒。</p>
+</div>
+
+<h3 style="margin-top:22px">数据</h3>
+<table class="txt">
+  <colgroup><col style="width:17%"><col style="width:33%"><col style="width:26%"><col style="width:24%"></colgroup>
+  <tr><th>项目</th><th>测的是什么</th><th>本次<span class="src me">本次测</span></th><th>对照</th></tr>
+  <tr><td>PSNR ↑ / SSIM ↑ / LPIPS ↓</td><td>生成画面和真实录像逐帧像不像（前两个越高越好，LPIPS 越低越好）</td><td class="num">16.68 / 0.486 / 0.483</td><td class="num">论文 18.10 / 0.501 / 0.418<span class="src pa">论文测</span></td></tr>
+  <tr><td>GeoKPM ↑</td><td>两个玩家同一时刻的画面找匹配点，符合两台相机几何的匹配占多少，再除以真实录像的同一个数（论文公式；「除以真实」是我们的推断）</td><td class="num">生成 ÷ 真实 61.5%<br><small>示例 2 / 5：52.2% / 51.6%；不除时生成 18.6%、真实 30.3%</small></td><td class="num">论文 54.17%<span class="src pa">论文测</span></td></tr>
+  <tr><td>别的玩家位置 ↑</td><td>按记录的位置，别的玩家该出现的地方有没有画出人</td><td class="num">13%<br>0–2 秒 30% → 6–8 秒 0%</td><td class="num">真实录像 62%</td></tr>
+  <tr><td>对得上的点 ÷ 随机 ↑</td><td>按相机位置对得上的点是瞎猜的几倍（1 倍 = 瞎猜）</td><td class="num">生成 4 人 6.2 倍（0–2 秒 16.9 → 6–8 秒 0.7）<br>6 / 8 / 10 人 1.1 / 1.3 / 1.5 倍</td><td class="num">真实 4 人 13.3 倍</td></tr>
+  <tr><td>手里的武器 ↑</td><td>人工看生成画面里手上拿的武器，和输入记录对不对</td><td class="num">大类对 95%（35 / 37）<br>同一把 78%（29 / 37）</td><td class="num">—</td></tr>
+  <tr><td>爆炸 / 烟 / 火 ↑</td><td>真实录像里出现爆炸、烟、火的时刻，生成也有吗</td><td class="num">47%（0–2 秒 75% → 之后 37–48%）<br><small>生成里有、真实没有的：23%</small></td><td class="num">—</td></tr>
+  <tr><td>分组和通信</td><td>只改分组、切断全部通信、只换随机种子，比一致性</td><td class="num">单次生成比不出分组和通信的作用<br><small>开头 0–2 秒的一致性在切断通信后也一样，来自共用的第一帧和相机位姿</small></td><td class="num">只换随机种子的变化和它们一样大</td></tr>
+  <tr><td>记忆测试 ↓</td><td>镜头转开一段时间再转回，和一直不转那次的同一帧差多少（LPIPS，越低越像）</td><td class="num">背对 0 秒 0.424 → 0.4 秒 0.504 → 0.8 秒 0.529 → 1.6 秒 0.577<br><small>背对 0.8 秒起，同一位置一个点都对不上</small></td><td class="num">随机水平 0.62<br><small>一直不转 0.15–0.24</small></td></tr>
+  <tr><td>RotErr ↓ / TransErr ↓ / CamMC ↓</td><td>从画面重建出的相机和输入的相机差多少（越低越好，CamI2V 算法）</td><td class="num">0.314 / 1.895 / 2.146<br>真实录像 0.157 / 0.394 / 0.616<br><small>换算：每帧朝向差 1.2°（真实 0.6°），位置差 0.32 米（真实 0.07 米）</small></td><td class="num">论文 2.434 / 11.67 / 13.21<span class="src pa">论文测</span><br><small>论文没报真实录像；帧数不同，不能直接比</small></td></tr>
+  <tr><td>FID ↓ / FVD ↓</td><td>生成画面整体像不像真实（越低越好；我们只有 20 个视角，只作参考）</td><td class="num">67.8 / 304.0</td><td class="num">论文 26.39 / 162.3<span class="src pa">论文测</span></td></tr>
+  <tr><td>显存</td><td>4 人，生成时每张卡的峰值（已分配）</td><td class="num">24.9 GiB × 2 张卡</td><td>官方单卡 59.9 GiB<span class="src pa">官方 README 测</span></td></tr>
+</table>
+
+<div class="order">顺序：摘要 → ① 生成结果 → ② 评测 → ③ 生成错误 → ④ 分组消融 → ⑤ 记忆测试 → ⑥ 问题和设想的改进 → ⑦ 显存变化</div>
+
+
+<h2><span class="no">①</span>生成结果</h2>
+<p class="note" style="margin-top:-6px">设置和官方一样：50 步去噪、CFG 5.0、165 帧（视频按 20 fps 存，8.25 秒）、每人 640×352。输入是每人首帧 + 游戏 tick 日志（位置、视角、按键、武器）+ 一段文字描述。</p>
+<div class="player">
+  <video id="ov" controls muted loop playsinline preload="metadata" src="repro/results/4players/video1/generated_action_camera.mp4"></video>
+  <div class="switch" id="sw">
+    <span class="lab">4 人</span>
+    <button class="on" data-k="4p1">示例 1</button><button data-k="4p2">示例 2</button><button data-k="4p3">示例 3</button>
+    <button data-k="4p4">示例 4</button><button data-k="4p5">示例 5</button>
+    <span class="gap"></span><span class="lab">超出训练人数</span>
+    <button data-k="6p">6 人</button><button data-k="8p">8 人</button><button data-k="10p">10 人</button>
+  </div>
+  <p class="cap" id="ovcap"></p>
+  <p class="cap">画面里所有视角都是生成的。每个视角下面是这一帧输入的按键、鼠标转角和武器；右边是按输入位置画的俯视图，可以看出谁离谁近。</p>
+</div>
+
+<figure style="margin-top:16px">
+  <img id="sheet" src="repro/results/4players/all5_middle_frames.jpg" alt="抽帧">
+  <figcaption id="sheetcap"></figcaption>
+</figure>
+
+<h2><span class="no">②</span>评测</h2>
+<p class="note" style="margin-top:-6px">所有「本次测」：官方 5 个 4 人示例（20 个视角，自带真实录像）和 6、8、10 人各 1 个示例。时间按视频秒数分段，第 0 帧是给定的首帧，不算。</p>
+
+<h3 style="margin-top:4px">评判口径（整页统一）</h3>
+<table class="txt">
+  <colgroup><col style="width:18%"><col style="width:82%"></colgroup>
+  <tr><th>指标</th><th>怎么算</th></tr>
+  <tr><td>所有指标</td><td>第 0 帧不算（它是给定的真实画面）；按视频秒数每 2 秒一段：0–2 / 2–4 / 4–6 / 6–8 秒</td></tr>
+  <tr><td>秒数</td><td>整页都是生成视频的秒数（每秒 20 帧）。游戏记录每秒 32 帧，游戏 1 秒 = 视频 1.6 秒；需要时在括号里注游戏秒数</td></tr>
+  <tr><td>GeoKPM</td><td>按 OpenLongTail（arXiv 2607.09655，Multics 引用）附录 E.2：同一时刻两个视角用 LoFTR 找匹配点，只留置信度 &gt; 0.6 的；按记录的相机算基础矩阵，Sampson 距离 &lt; 10 像素的算「几何有效」；每对视角算「几何有效 ÷ 全部匹配」，再对所有视角对平均。然后除以真实录像的同一个数（推断：OpenLongTail 写的是「越接近 100 越好」，这样算才和论文的 54% 对得上）。只算能看到同一处的视角对</td></tr>
+  <tr><td>对得上的点 ÷ 随机</td><td>同样的匹配点，按记录的相机位置能对上的个数 ÷ 换成转偏 20° 的相机也能对上的个数。1 倍 = 瞎猜；没有真实录像的 6、8、10 人也能算</td></tr>
+  <tr><td>别的玩家位置</td><td>按记录把别的玩家投影到画面里（1–15 米、在画面内），人物检测框盖住投影点算命中</td></tr>
+  <tr><td>PSNR / SSIM / LPIPS</td><td>和真实录像逐帧比，全分辨率 640×352（④ 里因为只有并排视频，用半分辨率，只在 ④ 内部比）</td></tr>
+  <tr><td>RotErr / TransErr / CamMC</td><td>CamI2V 的算法：GLOMAP 从 16 帧片段重建相机，和记录的相机比（见 ② 相机一节）</td></tr>
+</table>
+
+<h3 style="margin-top:28px">论文测了什么、我们测了什么</h3>
+<table class="cov">
+  <colgroup><col style="width:24%"><col style="width:21%"><col style="width:23%"><col style="width:32%"></colgroup>
+  <tr><th>论文里的数据</th><th>论文 Multics<span class="src pa">论文测</span></th><th>我们<span class="src me">本次测</span></th><th>说明</th></tr>
+  <tr class="grp"><td colspan="4">表 1 · 4 人</td></tr>
+  <tr><td><b>GeoKPM ↑</b><br><small>符合相机几何的匹配比例，生成 ÷ 真实录像</small></td><td>54.17%</td><td>61.5%<br><small>示例 2 / 5：52.2% / 51.6%</small></td><td><span class="tag ok">对得上</span> 按论文公式，再除以真实录像。论文没写要除，但它引用的 OpenLongTail 说这个数「越接近 100 越好」，我们这样算也正好落在 54% 附近；不除时生成 18.6%、真实 30.3%</td></tr>
+  <tr><td><b>PSNR ↑ / SSIM ↑ / LPIPS ↓</b><br><small>和真实录像逐帧像不像</small></td><td>18.10 / 0.5005 / 0.4184</td><td>16.68 / 0.486 / 0.483</td><td><span class="tag ok">测了</span> 论文 100 段，我们 5 段（20 个视角）</td></tr>
+  <tr><td><b>RotErr ↓</b><br><small>镜头转动是否跟随输入</small></td><td>2.434<br><small>论文没报真实录像；累加帧数没写，换算不了（16 帧≈每帧 9.3°，165 帧≈每帧 0.85°）</small></td><td>0.314<br><small>换算：每帧镜头朝向差 1.2°，真实录像 0.6°</small></td><td><span class="tag wait">做法不同</span> 论文没写累加多少帧、用什么估相机，数值不能直接比；换成「每帧差几度」后，生成是真实录像的 2 倍</td></tr>
+  <tr><td><b>TransErr ↓ / CamMC ↓</b><br><small>镜头位移是否跟随输入</small></td><td>11.67 / 13.21<br><small>论文没报真实录像</small></td><td>1.895 / 2.146<br><small>换算：每帧位置差 0.32 米（片段走了约 2.8 米），真实录像 0.07 米</small></td><td><span class="tag wait">做法不同</span> 同样不能直接和论文比；TransErr 换成米后，生成约是真实录像的 4.6 倍。CamMC 把旋转和位置混在一起，没有物理单位，换算不了</td></tr>
+  <tr><td><b>IDM ↑</b><br><small>从画面还原按键的准确率</small></td><td>94.17</td><td>—</td><td><span class="tag bad">没测</span> 论文的按键还原模型没公开</td></tr>
+  <tr><td><b>FID ↓ / FVD ↓</b><br><small>生成画面整体像不像真实</small></td><td>26.39 / 162.3</td><td>67.8 / 304.0</td><td><span class="tag wait">参考</span> 只有 20 个视角，样本太少，分数偏高</td></tr>
+  <tr class="grp"><td colspan="4">表 1 · 其他设置</td></tr>
+  <tr><td><b>4 → 6 / 8 / 10 人</b><br><small>4 人模型直接推更多人（GeoKPM ↑）</small></td><td>54.33 / 51.05 / 51.54%</td><td>算不了比值<br><small>不除时 14.5 / 10.6 / 12.9%，随机 13.1 / 10.1 / 12.4%</small></td><td><span class="tag wait">做法不同</span> 这三段没有真实录像，除不了；不除的数和随机一样，几何上对不上。每种人数只有 1 段</td></tr>
+  <tr><td><b>6 人训练</b><br><small>用 6 人数据训练的模型（GeoKPM ↑）</small></td><td>56.84%</td><td>—</td><td><span class="tag bad">没测</span> 6 人权重没公开</td></tr>
+  <tr><td><b>EgoTeam</b><br><small>机器人室内数据（GeoKPM ↑）</small></td><td>58.62%</td><td>—</td><td><span class="tag bad">没测</span> 没有这个数据和权重</td></tr>
+  <tr class="grp"><td colspan="4">消融和其他</td></tr>
+  <tr><td><b>表 2 分组方式</b><br><small>重新训练 4 个模型（GeoKPM ↑）</small></td><td>固定 50.71 / 随机 46.76 / 动态 54.17%</td><td>推理时换分组，不重训（见 ④）</td><td><span class="tag wait">做法不同</span> 改分组的差别和只换随机种子一样大</td></tr>
+  <tr><td><b>表 3 参数共享</b><br><small>各组是否共用参数，4 → 6 人（GeoKPM ↑）</small></td><td>共用 54.33%<br>不共用 43.6–45.0%</td><td>—</td><td><span class="tag bad">没测</span> 要重新训练</td></tr>
+  <tr><td><b>图 7 通信预算</b><br><small>推理时改通信预算</small></td><td>0.8× 下降，1.4× 基本不变</td><td>—</td><td><span class="tag bad">没测</span> 不用重训，可以做</td></tr>
+  <tr><td><b>图 5 回看</b><br><small>转回去看之前的地方</small></td><td>只有截图</td><td>记忆测试（见 ⑤）<br><small>背对 0.4–0.8 秒就开始对不上</small></td><td><span class="tag wait">做法不同</span> 我们做成定量</td></tr>
+  <tr><td><b>论文没有的</b><br><small>—</small></td><td>—</td><td>别的玩家位置、手里的武器、爆炸 / 烟 / 火、CVC、逐条错误、随机种子对照</td><td><span class="tag ok">测了</span> 见下面和 ③ ④</td></tr>
+</table>
+
+<h3 style="margin-top:28px">一致性 ①：别的玩家画在对的位置吗<span class="src me">本次测</span></h3>
+<table>
+  <tr><th></th><th>0–2 秒</th><th>2–4 秒</th><th>4–6 秒</th><th>6–8 秒</th><th>合计</th></tr>
+  <tr><td>真实录像 4 人</td><td class="num">65%</td><td class="num">52%</td><td class="num">62%</td><td class="num">80%</td><td class="num">157 / 253 = 62%</td></tr>
+  <tr><td>生成 4 人</td><td class="num"><b>30%</b></td><td class="num"><b>16%</b></td><td class="num"><b>6%</b></td><td class="num"><b>0%</b></td><td class="num"><b>34 / 253 = 13%</b></td></tr>
+  <tr><td>生成 6 人</td><td class="num">—</td><td class="num">1 / 11</td><td class="num">5 / 10</td><td class="num">2 / 10</td><td class="num">8 / 31 = 26%</td></tr>
+  <tr><td>生成 8 人</td><td class="num">0 / 26</td><td class="num">0 / 17</td><td class="num">0 / 13</td><td class="num">0 / 18</td><td class="num">0 / 74 = 0%</td></tr>
+  <tr><td>生成 10 人</td><td class="num">8 / 46</td><td class="num">4 / 50</td><td class="num">3 / 33</td><td class="num">7 / 58</td><td class="num">22 / 187 = 12%</td></tr>
+</table>
+<p class="note">做法：按记录的位置，把玩家 B 投影到玩家 A 的画面里（1–15 米内、落在画面中）；人物检测器（COCO Faster R-CNN）在 A 的画面里找人，人框盖住投影点算「画对了」。被墙挡住的情况两边都算没画对，所以真实录像也到不了 100%。真实录像里画对的 157 次中，生成也画对的只有 32 次（20%）。</p>
+
+<h3 style="margin-top:28px">一致性 ②：两人看到的结构一样吗<span class="src me">本次测</span></h3>
+<table>
+  <tr><th>GeoKPM ↑（论文公式）</th><th>只算能看到同一处的视角对</th><th>所有视角对</th><th>0–2 秒</th><th>2–4 秒</th><th>4–6 秒</th><th>6–8 秒</th></tr>
+  <tr><td>真实录像 4 人</td><td class="num">30.3%<div class="bar" style="width:50%;background:var(--muted);opacity:.5"></div></td><td class="num">19.4%</td><td class="num">36.8%</td><td class="num">31.4%</td><td class="num">36.5%</td><td class="num">21.6%</td></tr>
+  <tr><td><b>生成 4 人</b></td><td class="num"><b>18.6%</b><div class="bar" style="width:31%"></div></td><td class="num">14.4%</td><td class="num">31.3%</td><td class="num">14.6%</td><td class="num">21.4%</td><td class="num">12.7%</td></tr>
+  <tr><td>生成 6 / 8 / 10 人</td><td class="num">14.5 / 10.6 / 12.9%<div class="bar" style="width:22%"></div></td><td class="num">12.9 / 10.1 / 11.7%</td><td colspan="4" class="num">—</td></tr>
+  <tr><td><b>随机</b><br><small>相机转偏 20° 也能对上的（生成 4 人）</small></td><td class="num">13.6%<div class="bar" style="width:23%;background:var(--muted);opacity:.35"></div></td><td class="num">11.2%</td><td colspan="4" class="num">—</td></tr>
+  <tr><td>论文 Multics 4 人<span class="src pa">论文测</span></td><td class="num">54.17%<div class="bar" style="width:90%;background:#5b5486;opacity:.6"></div></td><td colspan="5" class="num">—</td></tr>
+  <tr><td><b>生成 ÷ 真实（推断的论文口径）</b></td><td class="num"><b>61.5%</b><br><small>示例 2 / 5：52.2% / 51.6%</small></td><td class="num">73.9%</td><td class="num">84.9%</td><td class="num">46.4%</td><td class="num">58.6%</td><td class="num">58.6%</td></tr>
+</table>
+<p class="note">公式和阈值照论文。不除的时候生成 18.6%、真实录像 30.3%，离论文的 54.17% 很远；除以真实录像后是 61.5%，真正有共同画面的示例 2、5 各是 52.2% 和 51.6%，和论文对得上。所以论文的 54% 多半是「生成的几何一致性约为真实录像的一半」，不是一半的匹配点对得上——这是推断，论文没写。5 段各自的比值：62.3 / 52.2 / 149.8 / 79.7 / 51.6%（示例 3 真实录像只有 8.1%，比值不可信）。6、8、10 人没有真实录像，算不了这个比值，只能和随机比：基本一样。</p>
+<table style="margin-top:10px">
+  <tr><th>对得上的点 ÷ 随机 ↑</th><th>0–2 秒</th><th>2–4 秒</th><th>4–6 秒</th><th>6–8 秒</th><th>全片</th></tr>
+  <tr><td>真实录像 4 人</td><td class="num">15.1×</td><td class="num">9.5×</td><td class="num">21.2×</td><td class="num">11.9×</td><td class="num">13.3×</td></tr>
+  <tr><td>生成 4 人</td><td class="num"><b>16.9×</b></td><td class="num"><b>2.1×</b></td><td class="num"><b>1.6×</b></td><td class="num"><b>0.7×</b></td><td class="num"><b>6.2×</b></td></tr>
+  <tr><td>生成 6 人</td><td class="num">2.8×</td><td class="num">0.9×</td><td class="num">1.6×</td><td class="num">0.7×</td><td class="num">1.1×</td></tr>
+  <tr><td>生成 8 人</td><td class="num">2.8×</td><td class="num">1.7×</td><td class="num">0.9×</td><td class="num">1.0×</td><td class="num">1.3×</td></tr>
+  <tr><td>生成 10 人</td><td class="num">1.9×</td><td class="num">1.7×</td><td class="num">0.9×</td><td class="num">1.2×</td><td class="num">1.5×</td></tr>
+</table>
+
+<table style="margin-top:14px">
+  <tr><th>CVC ↑（MetaWorld 的点云一致性）</th><th>0–2 秒</th><th>2–4 秒</th><th>4–6 秒</th><th>6–8 秒</th></tr>
+  <tr><td><b>生成 vs 真实，同一视角</b><br><small>CVC-GT</small></td><td class="num">0.78</td><td class="num">0.78</td><td class="num">0.79</td><td class="num">0.78</td></tr>
+  <tr><td>两个玩家之间：真实录像</td><td class="num">0.51</td><td class="num">0.46</td><td class="num">0.31</td><td class="num">0.28</td></tr>
+  <tr><td>两个玩家之间：生成</td><td class="num">0.49</td><td class="num">0.36</td><td class="num">0.38</td><td class="num">0.24</td></tr>
+</table>
+<p class="note">做法按 MetaWorld（arXiv 2606.02753）附录 B.2：Depth Anything V2 估深度，用记录的相机位置反投影成彩色点云，归一化后算 F-score（τ = 0.05）和颜色相似度，取平均。生成和真实的分数几乎一样：点云形状主要由给定的相机轨迹决定，这个指标在这里分不出好坏。</p>
+
+
+
+<h3 style="margin-top:28px">一致性 ③：直接看画面 —— 两个人看同一处<span class="src me">本次测</span></h3>
+<p class="note" style="margin-top:-2px">每个示例取视野重叠最多的两个玩家。每行左边两张是真实录像，右边两张是生成；同一种颜色的点是两张画面里能按相机几何对上的同一个点（论文 GeoKPM 的分子），角上是「对上的 / 全部匹配」的个数。</p>
+<div class="errs">
+  <div class="err"><img src="repro/results/xview/xview_pair_v2.jpg" alt=""><p class="where">示例 2 · 1 号和 3 号。1 秒时生成和真实差不多（生成 94%，真实 80%）；5 秒时真实录像里两人看的是同一条巷子（91%），3 号画面里还能看到 1 号在走，生成的 3 号却是另一处墙角，人也没了（7%）；7 秒同样（真实 84%，生成 5%）。</p></div>
+  <div class="err"><img src="repro/results/xview/xview_pair_v5.jpg" alt=""><p class="where">示例 5 · 1 号和 3 号。3 秒时真实录像两人看同一条巷子（99%），生成的 1 号画面变成一扇木门，只有 14% 对上；5 秒真实 100%，生成 62%。</p></div>
+</div>
+<table class="txt">
+  <colgroup><col style="width:22%"><col style="width:12%"><col style="width:22%"><col style="width:22%"><col style="width:22%"></colgroup>
+  <tr><th>两人看同一处（论文 GeoKPM 口径：置信度 &gt; 0.6、Sampson &lt; 10 像素）</th><th>时刻</th><th>真实录像<br><small>对上的 ÷ 全部匹配</small></th><th>生成<br><small>对上的 ÷ 全部匹配</small></th><th>生成 ÷ 真实</th></tr>
+  <tr><td rowspan="4">示例 1<br><small>1 号和 3 号</small></td><td class="num">1 秒</td><td class="num thin">33%<br><small>3/9 · 匹配太少</small></td><td class="num thin">0%<br><small>0/1 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">3 秒</td><td class="num thin">50%<br><small>2/4 · 匹配太少</small></td><td class="num thin">0%<br><small>0/5 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">5 秒</td><td class="num">79%<br><small>15/19</small></td><td class="num thin">0%<br><small>0/1 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">7 秒</td><td class="num thin">22%<br><small>2/9 · 匹配太少</small></td><td class="num thin">0%<br><small>0/6 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td rowspan="4">示例 2<br><small>1 号和 3 号</small></td><td class="num">1 秒</td><td class="num">80%<br><small>221/276</small></td><td class="num">94%<br><small>115/122</small></td><td class="num"><b>118%</b></td></tr>
+  <tr><td class="num">3 秒</td><td class="num">20%<br><small>3/15</small></td><td class="num thin">33%<br><small>1/3 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">5 秒</td><td class="num">91%<br><small>154/170</small></td><td class="num">7%<br><small>2/30</small></td><td class="num"><b>7%</b></td></tr>
+  <tr><td class="num">7 秒</td><td class="num">84%<br><small>51/61</small></td><td class="num">5%<br><small>1/20</small></td><td class="num"><b>6%</b></td></tr>
+  <tr><td rowspan="4">示例 3<br><small>1 号和 3 号</small></td><td class="num">1 秒</td><td class="num thin">0%<br><small>0/5 · 匹配太少</small></td><td class="num thin">0%<br><small>0/3 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">3 秒</td><td class="num thin">0%<br><small>0/8 · 匹配太少</small></td><td class="num thin">0%<br><small>0/2 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">5 秒</td><td class="num thin">0%<br><small>0/2 · 匹配太少</small></td><td class="num thin">80%<br><small>4/5 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">7 秒</td><td class="num thin">0%<br><small>0/3 · 匹配太少</small></td><td class="num thin">0%<br><small>0/7 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td rowspan="4">示例 4<br><small>2 号和 3 号</small></td><td class="num">1 秒</td><td class="num thin">0%<br><small>0/4 · 匹配太少</small></td><td class="num thin">50%<br><small>1/2 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">3 秒</td><td class="num thin">0%<br><small>0/1 · 匹配太少</small></td><td class="num thin">—<br><small>0/0 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">5 秒</td><td class="num thin">—<br><small>0/0 · 匹配太少</small></td><td class="num thin">50%<br><small>1/2 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">7 秒</td><td class="num thin">0%<br><small>0/1 · 匹配太少</small></td><td class="num thin">0%<br><small>0/3 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td rowspan="4">示例 5<br><small>1 号和 3 号</small></td><td class="num">1 秒</td><td class="num">45%<br><small>5/11</small></td><td class="num thin">25%<br><small>2/8 · 匹配太少</small></td><td class="num">—</td></tr>
+  <tr><td class="num">3 秒</td><td class="num">99%<br><small>252/254</small></td><td class="num">14%<br><small>12/83</small></td><td class="num"><b>15%</b></td></tr>
+  <tr><td class="num">5 秒</td><td class="num">100%<br><small>199/200</small></td><td class="num">62%<br><small>8/13</small></td><td class="num"><b>62%</b></td></tr>
+  <tr><td class="num">7 秒</td><td class="num">85%<br><small>11/13</small></td><td class="num thin">0%<br><small>0/2 · 匹配太少</small></td><td class="num">—</td></tr>
+</table>
+<p class="note">全部匹配少于 10 个的格子灰掉，不参与比较（0/2、2/3 这种会跳成 0% 或 67%）。数和上面 GeoKPM 表出自同一份计算（服务器上的 LoFTR 结果）；图上角标是本机重画时算的，个别格子差几个点。</p>
+<p class="note">示例 1、3、4 选出的两人在真实录像里也几乎没有共同画面，大多是「匹配太少」；示例 2、5 两人真的在看同一处：1 秒时生成和真实差不多（示例 2 是真实的 118%），之后生成 ÷ 真实只剩 6–62%（示例 2 的 5、7 秒约 6%，示例 5 的 3 秒 15%、5 秒 62%）。另外 3 个示例的图：<code>repro/results/xview/</code>。</p>
+
+
+
+
+<h3 style="margin-top:28px">一致性：论文里和别的方法比<span class="src pa">论文测</span></h3>
+<table>
+  <tr><th>GeoKPM ↑</th><th>4 人</th><th>6 人</th><th>4 → 6 人</th><th>4 → 8 人</th><th>4 → 10 人</th></tr>
+  <tr><td><b>Solaris</b><br><small>所有人全连</small></td><td class="num">48.51%<div class="bar" style="width:77%;background:var(--muted);opacity:.5"></div></td><td class="num">54.65%<div class="bar" style="width:89%;background:var(--muted);opacity:.5"></div></td><td class="num">49.18%<div class="bar" style="width:78%;background:var(--muted);opacity:.5"></div></td><td class="num">50.37%<div class="bar" style="width:81%;background:var(--muted);opacity:.5"></div></td><td class="num">47.82%<div class="bar" style="width:76%;background:var(--muted);opacity:.5"></div></td></tr>
+  <tr><td><b>γ-World</b><br><small>只走全局通道</small></td><td class="num">49.42%<div class="bar" style="width:79%;background:var(--muted);opacity:.5"></div></td><td class="num">52.80%<div class="bar" style="width:86%;background:var(--muted);opacity:.5"></div></td><td class="num">48.50%<div class="bar" style="width:77%;background:var(--muted);opacity:.5"></div></td><td class="num">49.17%<div class="bar" style="width:78%;background:var(--muted);opacity:.5"></div></td><td class="num">49.12%<div class="bar" style="width:78%;background:var(--muted);opacity:.5"></div></td></tr>
+  <tr><td>Multics</td><td class="num"><b>54.17%</b><div class="bar" style="width:88%"></div></td><td class="num"><b>56.84%</b><div class="bar" style="width:94%"></div></td><td class="num"><b>54.33%</b><div class="bar" style="width:89%"></div></td><td class="num"><b>51.05%</b><div class="bar" style="width:82%"></div></td><td class="num"><b>51.54%</b><div class="bar" style="width:83%"></div></td></tr>
+  <tr><td><b>本次实测 Multics</b>（官方权重，demo 样本，生成 ÷ 真实）<span class="src me">本次测</span></td><td class="num">61.50%<div class="bar" style="width:100%;background:var(--clay)"></div></td><td class="num">—</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>
+  
+</table>
+<p class="note">条形从 10% 画到 60%。三种方法都是作者用同一底座、同一数据重新训练的，基线代码没公开；每格 100 个样本，没有误差棒。最后一行是我们按论文公式、再除以真实录像在官方 demo 上测的（只算能看到同一处的视角对）；6、8、10 人没有真实录像，算不了比值。</p>
+
+<h3 style="margin-top:28px">语义：手里拿的是不是记录里那把武器<span class="src me">本次测</span></h3>
+<table class="txt">
+  <colgroup><col style="width:40%"><col style="width:20%"><col style="width:40%"></colgroup>
+  <tr><th>人工逐个看（每个视角第 3 秒、第 7 秒，生成对照真实录像和输入记录）</th><th>结果</th><th>错在哪</th></tr>
+  <tr><td>武器大类对（刀 / 步枪 / 狙 / 手枪 / 手雷）↑</td><td class="num"><b>35 / 37 = 95%</b></td><td>燃烧瓶画成看不清的一团；闪光弹画成别的东西</td></tr>
+  <tr><td>和真实录像是同一把（型号、皮肤都对）↑</td><td class="num"><b>29 / 37 = 78%</b></td><td>AK47 画成白色或灰色 M4 样式（2 处）、M4A1 画成木托步枪、青色 AK47 画成蓝色步枪还带粉色火（2 处）、灰刀画成紫刀，加上面两处</td></tr>
+</table>
+<p class="note">40 个画面里有 3 个真实录像本身看不清手里的东西（被烟挡住或手不在画面里），不算。错的第 3 秒和第 7 秒各 4 处，没有越往后越差。自动分类（CLIP 找最像的真实画面）在真实录像上只有 84%，而且常把画糊了的生成步枪判成手雷，所以这里用人工看的结果。</p>
+<div class="errs" style="margin-top:10px"><div class="err"><img src="repro/results/semantics/weapon_examples.jpg" alt=""><p class="where">每组左边真实录像、右边生成，同一帧，武器区域放大。</p></div></div>
+
+<h3 style="margin-top:28px">交互后果：爆炸、烟、火出现在对的时候吗<span class="src me">本次测</span></h3>
+<table>
+  <tr><th>逐帧（每 2 帧一张，5 段 × 4 视角）</th><th>0–2 秒</th><th>2–4 秒</th><th>4–6 秒</th><th>6–8 秒</th><th>全片</th></tr>
+  <tr><td>真实录像里有爆炸 / 烟 / 火的帧，生成同一时刻也有 ↑</td><td class="num">27 / 36 = 75%</td><td class="num">39 / 81 = 48%</td><td class="num">34 / 93 = 37%</td><td class="num">25 / 56 = 45%</td><td class="num"><b>125 / 266 = 47%</b></td></tr>
+  <tr><td>生成里有爆炸 / 烟 / 火，真实录像同一时刻什么都没有 ↓</td><td colspan="4" class="num">22 帧在示例 3 玩家 3，其余散在 6 个视角</td><td class="num"><b>43 / 187 = 23%</b></td></tr>
+</table>
+<p class="note">用 CLIP 判断整帧有没有爆炸、烟雾、火（真实录像概率 ≥ 0.6 算有；生成在前后 4 帧内 ≥ 0.4 算也有；生成 ≥ 0.6 而真实 &lt; 0.2 算凭空多出）。真实录像里的爆炸和烟多半是别的玩家扔的雷，所以这一项也在测玩家之间的信息有没有传过去。生成里自己扔雷时手上的雷会消失，这个动作画出来了；后面的爆炸和烟多半没画，或者画成别的东西。</p>
+<div class="errs" style="margin-top:10px"><div class="err"><img src="repro/results/semantics/effect_examples.jpg" alt=""><p class="where">上：真实录像有烟或爆炸尘土，生成没有；下：真实录像没有或只有烟，生成画出粉色火焰。</p></div></div>
+
+<h3 style="margin-top:28px">画质（和真实录像比，4 人）</h3>
+<table>
+  <tr><th></th><th>论文 Multics<span class="src pa">论文测</span></th><th>本次<span class="src me">本次测</span></th><th>0–2 秒</th><th>2–4 秒</th><th>4–6 秒</th><th>6–8 秒</th></tr>
+  <tr><td>PSNR ↑</td><td class="num">18.10</td><td class="num">16.68</td><td class="num">19.4</td><td class="num">16.3</td><td class="num">15.8</td><td class="num">15.4</td></tr>
+  <tr><td>SSIM ↑</td><td class="num">0.501</td><td class="num">0.486</td><td class="num">0.53</td><td class="num">0.48</td><td class="num">0.47</td><td class="num">0.47</td></tr>
+  <tr><td>LPIPS ↓</td><td class="num">0.418</td><td class="num">0.483</td><td class="num">0.36</td><td class="num">0.51</td><td class="num">0.54</td><td class="num">0.51</td></tr>
+  <tr><td><b>FID ↓</b><br><small>逐帧</small></td><td class="num">26.39</td><td class="num">67.8</td><td class="num">75.6</td><td class="num">112.3</td><td class="num">140.4</td><td class="num">127.4</td></tr>
+  <tr><td><b>FVD ↓</b><br><small>16 帧片段</small></td><td class="num">162.3</td><td class="num">304.0</td><td colspan="2" class="num">0–4 秒 426.2</td><td colspan="2" class="num">4–8 秒 529.5</td></tr>
+</table>
+<p class="note">FID / FVD 只作参考：我们只有 20 个视角（FID 3,280 帧，FVD 200 段），论文是 100 段。样本这么少时分数本身偏高、而且不稳——把真实录像按视角分成两半互相比，FID 也有 147.9、FVD 840.8，生成对真实的同样分法是 160.7 / 939.6。分段的分数比全片高也是这个原因（每段样本更少）。</p>
+
+<h3 style="margin-top:28px">相机跟随输入<span class="src me">本次测</span></h3>
+<table>
+  <tr><th>CamI2V 的算法（中位数，越低越好）</th><th>真实录像 4 人</th><th>生成 4 人</th><th>生成 6 / 8 / 10 人</th><th>论文 Multics<span class="src pa">论文测</span></th></tr>
+  <tr><td><b>RotErr ↓</b><br><small>转角误差（弧度，16 帧累加）</small></td><td class="num">0.157</td><td class="num"><b>0.314</b></td><td class="num">0.273 / 0.319 / 0.279</td><td class="num">2.434</td></tr>
+  <tr><td><b>TransErr ↓</b><br><small>位置误差（16 帧累加）</small></td><td class="num">0.394</td><td class="num"><b>1.895</b></td><td class="num">3.317 / 2.952 / 4.519</td><td class="num">11.67</td></tr>
+  <tr><td><b>CamMC ↓</b><br><small>位姿矩阵误差（16 帧累加）</small></td><td class="num">0.616</td><td class="num"><b>2.146</b></td><td class="num">3.342 / 3.088 / 4.536</td><td class="num">13.21</td></tr>
+  <tr><td><b>换算：每帧镜头朝向差</b><br><small>RotErr ÷ 15 帧，换成角度</small></td><td class="num">0.6°</td><td class="num"><b>1.2°</b></td><td class="num">1.0° / 1.2° / 1.1°</td><td class="num">没写帧数，换算不了</td></tr>
+  <tr><td><b>换算：每帧镜头位置差</b><br><small>TransErr ÷ 15 帧 × 片段实际走的距离</small></td><td class="num">0.07 米</td><td class="num"><b>0.32 米</b></td><td class="num">0.24 / 0.16 / 0.15 米</td><td class="num">—</td></tr>
+  <tr><td>能从画面重建出相机的片段</td><td class="num">71 / 80</td><td class="num"><b>54 / 80</b></td><td class="num">23 / 24、29 / 32、35 / 40</td><td class="num">—</td></tr>
+</table>
+<p class="note">做法按 CamI2V（arXiv 2410.15957，Multics 引用）：每个视角在 0、2、4、6 秒各取一段 16 帧（隔一帧取一帧），用 GLOMAP 在已知内参下从画面重建相机，相对第一帧、按最远距离归一化后和记录的相机比，每段重建 3 次取成功的平均。4 人那两列只用真实和生成都重建成功的 50 段；其中生成比真实差的：RotErr 41 段、TransErr 42 段、CamMC 43 段。生成的片段更常重建失败，本身就说明画面前后不像同一个 3D 场景。论文的数比我们大一个量级：这三个数是逐帧累加的，我们只加 16 帧；同样沿用 CamI2V 的 CineScene 在 77 帧视频上报 2.68 / 5.15 / 6.88，和 Multics 的量级接近，说明论文累加的帧比 16 帧多。为了对齐，又试了两种取帧：</p>
+<table style="margin-top:6px" class="txt">
+  <colgroup><col style="width:30%"><col style="width:22%"><col style="width:28%"><col style="width:20%"></colgroup>
+  <tr><th>取帧方式（同样的 GLOMAP + CamI2V 公式）</th><th>能重建的</th><th>真实录像 RotErr / TransErr / CamMC</th><th>生成</th></tr>
+  <tr><td><b>每 2 秒一段连续 16 帧</b><br><small>页面用的</small></td><td class="num">真实 71/80，生成 54/80</td><td class="num">0.157 / 0.394 / 0.616</td><td class="num">0.314 / 1.895 / 2.146</td></tr>
+  <tr><td><b>整段均匀抽 16 帧</b><br><small>示例 2、5</small></td><td class="num">真实 2/8，生成 1/8</td><td class="num">5.1–15.1 / 6.7–14.8 / 10.3–25.3</td><td class="num">16.6 / 7.7 / 23.0</td></tr>
+  <tr><td><b>整段每 2 帧一张，83 帧</b><br><small>1 个视角</small></td><td class="num">真实 1/1，生成 0/1</td><td class="num">13.8 / 48.2 / 59.6</td><td class="num">—</td></tr>
+  <tr><td>论文 Multics<span class="src pa">论文测</span></td><td class="num">—</td><td class="num">—</td><td class="num">2.434 / 11.67 / 13.21</td></tr>
+</table>
+<p class="note">后两种取法连真实录像都重建不出来，或者误差比论文报的生成结果还大，所以论文不是这么算的；论文没写取帧方式和用什么估相机，对不齐。能比的只有同一做法下生成和真实录像的差距。</p>
+<table style="margin-top:10px">
+  <tr><th>我们自己的算法</th><th>真实录像 4 人</th><th>生成 4 人</th><th>生成 6 人</th><th>生成 8 人</th><th>生成 10 人</th></tr>
+  <tr><td><b>每 4 帧转角误差</b><br><small>中位数，SIFT + 本质矩阵</small></td><td class="num">0.61°</td><td class="num">0.85°</td><td class="num">0.62°</td><td class="num">0.89°</td><td class="num">0.74°</td></tr>
+</table>
+
+<table style="margin-top:14px">
+  <tr><th>没测的</th><th>论文 Multics<span class="src pa">论文测</span></th><th>原因</th></tr>
+  <tr><td>IDM（从画面还原按键）</td><td class="num">94.17</td><td>论文的按键还原模型没公开</td></tr>
+</table>
+
+<h2><span class="no">③</span>生成错误</h2>
+<p class="note" style="margin-top:-6px">正常画面：右下角是自己的手和武器，画面里的人是别的玩家；墙、箱子、字是地图里固定的；武器不切换就不会变。</p>
+
+<table class="txt">
+  <colgroup><col style="width:15%"><col style="width:40%"><col style="width:22%"><col style="width:23%"></colgroup>
+  <tr><th>问题</th><th>具体表现</th><th>例子</th><th>数据</th></tr>
+  <tr><td>队友消失</td><td>按记录的位置，队友就在镜头前 2.2 米；真实录像里有人，生成画面里没有</td><td>4 人示例 5 · 玩家 1 · 3.6 秒起</td><td>0.4 秒还在，2.0 秒画到箱子另一侧，3.6、5.0 秒没有</td></tr>
+  <tr><td>两人看同一处对不上</td><td>玩家 1 和玩家 3 站在同一条巷子里，两人画面里的墙和门洞对不上</td><td>4 人示例 5 · 玩家 1、3 · 3.6 秒</td><td>对上的点：真实 539 个，生成 3 个</td></tr>
+  <tr><td>动作没画出来</td><td>真实录像里手拿燃烧瓶、3.6 秒扔出起火；生成画面手里是空的，也没有火</td><td>4 人示例 5 · 玩家 1</td><td>同一段输入</td></tr>
+  <tr><td>枪换了外观</td><td>没有捡枪，同一把狙击枪从黄褐色变成紫绿橙</td><td>4 人示例 4 · 玩家 2 · 7.6 秒</td><td>—</td></tr>
+  <tr><td>地图上的字变了</td><td>箱子编号「14」变成别的数；墙上「Cedar Creek」变成乱码</td><td>4 人示例 1 · 玩家 3；8 人 · 玩家 2</td><td>3 处</td></tr>
+  <tr><td>别的玩家身体碎开</td><td>人物只剩头和枪悬在墙边；整个人浮到墙上，上半身被截掉</td><td>4 人示例 2 · 玩家 2；8 人 · 玩家 3</td><td>见一致性 ①：生成 13%，真实 62%</td></tr>
+  <tr><td>墙和地面变形</td><td>墙上的人脸浮雕变成一块石头；转身时地砖裂成另一种花纹</td><td>4 人示例 4 · 玩家 1；6 人 · 玩家 6</td><td>—</td></tr>
+  <tr><td>凭空多出东西</td><td>红色半透明人形从上方落下；墙头长出黑绿色椭圆物体</td><td>4 人示例 3 · 玩家 3；4 人示例 5 · 玩家 1</td><td>—</td></tr>
+  <tr><td>整段失去结构</td><td>墙、人、手里的东西混成一团，认不出位置</td><td>4 人示例 2 · 玩家 4 · 6 秒起</td><td>LPIPS：0–2 秒 0.33 → 2–4 秒 0.68</td></tr>
+</table>
+
+<h3 style="margin-top:28px">队友消失、动作没画出来</h3>
+<div class="errs">
+  <div class="err">
+    <img src="repro/results/errors/teammate_v5.jpg" alt="队友消失">
+    <p class="where">4 人示例 5 · 玩家 1 · 上排真实录像，下排生成 · 红圈是按记录的位置算出的队友（玩家 3）所在处</p>
+  </div>
+</div>
+
+<h3 style="margin-top:28px">两人看同一处对不上</h3>
+<div class="cards c2">
+  <div class="err">
+    <img src="repro/results/errors/xview_v5_t8.jpg" alt="0.4 秒">
+    <p class="where">0.4 秒：生成的两个视角和真实一致</p>
+  </div>
+  <div class="err">
+    <img src="repro/results/errors/xview_v5_t72.jpg" alt="3.6 秒">
+    <p class="where">3.6 秒：对上的点，真实 539 个，生成 3 个</p>
+  </div>
+</div>
+
+<h3 style="margin-top:28px">其他例子（4 人）</h3>
+<div class="cards c2">
+  <div class="err"><img src="repro/results/errors/weapon_4p.jpg" alt=""><p class="where">枪换了外观 · 4 人示例 4 · 玩家 2</p></div>
+  <div class="err"><img src="repro/results/errors/text_4p.jpg" alt=""><p class="where">箱子编号变了 · 4 人示例 1 · 玩家 3（放大）</p></div>
+  <div class="err"><img src="repro/results/errors/body_4p.jpg" alt=""><p class="where">人物碎开，只剩头和枪 · 4 人示例 2 · 玩家 2</p></div>
+  <div class="err"><img src="repro/results/errors/warp_4p_v4.jpg" alt=""><p class="where">浮雕变成石块 · 4 人示例 4 · 玩家 1</p></div>
+  <div class="err"><img src="repro/results/errors/extra_4p_v3.jpg" alt=""><p class="where">红色人形、火粘在枪上 · 4 人示例 3 · 玩家 3</p></div>
+  <div class="err"><img src="repro/results/errors/collapse_4p.jpg" alt=""><p class="where">整段失去结构 · 4 人示例 2 · 玩家 4</p></div>
+</div>
+
+<h3 style="margin-top:28px">6、8、10 人的例子</h3>
+<p class="note" style="margin-top:-2px">这三个示例没有真实录像，只能和输入记录比：每个玩家每帧的位置、视角、手里的武器。10 人示例里全场 10 个人都有记录、整段都活着，所以画面里每个人都应该对得上一个记录里的玩家；6、8 人只记录了一部分玩家，画面里多出的人可能是没记录的人，所以不算。</p>
+<table class="txt">
+  <colgroup><col style="width:7%"><col style="width:15%"><col style="width:32%"><col style="width:16%"><col style="width:30%"></colgroup>
+  <tr><th>人数</th><th>问题</th><th>具体表现</th><th>例子</th><th>输入记录里</th></tr>
+  <tr><td>10 人</td><td>人画错位置</td><td>近处画了人，可记录里那个位置没人；该出现的玩家 2 那里只有空地</td><td>玩家 3 · 1.5–3.0 秒</td><td>10 米内的玩家：1.5、2.2 秒 0 个，3.0 秒 1 个（玩家 2，右上方 2 米）</td></tr>
+  <tr><td>10 人</td><td>走廊糊成一面墙</td><td>跑上楼梯后，走廊变成一面带蓝白色块的墙，认不出门和楼梯</td><td>玩家 10 · 5.7 秒起</td><td>一直往前跑，共 14 米，中途转身两次</td></tr>
+  <tr><td>8 人</td><td>抬头时天花板揉成一团</td><td>首帧里看不到天花板；抬头后，天花板像揉皱的锡纸，还冒出灰雾</td><td>玩家 1 · 6.2–7.5 秒</td><td>5 秒起抬头，0° → 42°</td></tr>
+  <tr><td>8 人</td><td>屋顶化成色块</td><td>屋顶边缘变成一团团蓝白色，夹着红色碎块，认不出结构</td><td>玩家 3 · 7.2 秒起</td><td>低头 41°，左右转了 35°</td></tr>
+  <tr><td>8 人</td><td>墙上的字变成乱码</td><td>红墙上的「Cedar Creek」到 7.5 秒变成「Geo Clue」一类乱码</td><td>玩家 2 · 7.5 秒</td><td>3 秒后站着不动，镜头不转</td></tr>
+  <tr><td>8 人</td><td>人物浮到墙上</td><td>屋顶上的人先被画进窗户玻璃里，5.4 秒又浮到窗框上方</td><td>玩家 3 · 4.0–5.4 秒</td><td>—</td></tr>
+  <tr><td>6 人</td><td>换回来的枪不是原来那把</td><td>开头是粉绿迷彩的 AK47；换手雷再换回来后，变成一把紫红色、形状不同的枪</td><td>玩家 1 · 7.0 秒起</td><td>0–3 秒 AK47 → 3 秒手雷 → 5.5 秒换回 AK47</td></tr>
+  <tr><td>6 人</td><td>转身时地砖碎开</td><td>平整的地砖碎成另一种石块花纹，0.2 秒后又恢复</td><td>玩家 6 · 2.3 秒</td><td>正在转身</td></tr>
+</table>
+<p class="note">「人画错位置」是一致性 ① 里 10 人只有 12% 的一个具体例子。</p>
+
+<div class="errs" style="margin-top:14px">
+  <div class="err"><img src="repro/results/errors/phantom_10p.jpg" alt=""><p class="where">10 人 · 玩家 3 · 红圈是记录里 25 米内、在画面中的玩家（P5 = 玩家 5）。1.5、2.2 秒：近处的人对不上任何记录；3.0 秒：玩家 2 应在右上方 2 米，那里是空地</p></div>
+  <div class="err"><img src="repro/results/errors/collapse_10p.jpg" alt=""><p class="where">10 人 · 玩家 10 · 3.0 秒还是楼梯，5.7 秒起糊成一面墙</p></div>
+  <div class="err"><img src="repro/results/errors/ceiling_8p.jpg" alt=""><p class="where">8 人 · 玩家 1 · 4.5 秒平视走廊正常；6.2、7.5 秒抬头后天花板揉成一团</p></div>
+  <div class="err"><img src="repro/results/errors/roof_8p.jpg" alt=""><p class="where">8 人 · 玩家 3 · 5.5 秒屋顶正常；7.2、8.2 秒变成蓝白色块</p></div>
+  <div class="cards c2">
+    <div class="err"><img src="repro/results/errors/text_8p.jpg" alt=""><p class="where">8 人 · 玩家 2 · 墙上的字变成乱码（放大）</p></div>
+    <div class="err"><img src="repro/results/errors/body_8p.jpg" alt=""><p class="where">8 人 · 玩家 3 · 人被画进玻璃，又浮到窗框上</p></div>
+  </div>
+  <div class="err"><img src="repro/results/errors/weapon_6p.jpg" alt=""><p class="where">6 人 · 玩家 1 · 右下角放大。0.5、2.0 秒是粉绿迷彩 AK47；7.0、8.2 秒换回 AK47 后，枪的颜色和形状都变了</p></div>
+  <div class="err"><img src="repro/results/errors/warp_6p.jpg" alt=""><p class="where">6 人 · 玩家 6 · 2.3 秒地砖碎开，2.5 秒恢复</p></div>
+</div>
+
+<h3 style="margin-top:28px">每个视频有错误的视角<span class="src me">本次测</span></h3>
+<table>
+  <tr><th></th><th>4 人 · 1</th><th>4 人 · 2</th><th>4 人 · 3</th><th>4 人 · 4</th><th>4 人 · 5</th><th>6 人</th><th>8 人</th><th>10 人</th></tr>
+  <tr><td>有明显错误的视角</td><td class="num">3 / 4</td><td class="num">4 / 4</td><td class="num">4 / 4</td><td class="num">3 / 4</td><td class="num">3 / 4</td><td class="num">5 / 6</td><td class="num">6 / 8</td><td class="num">7 / 10</td></tr>
+  <tr><td>和真实录像的 LPIPS ↓</td><td class="num">0.40</td><td class="num">0.53</td><td class="num">0.59</td><td class="num">0.39</td><td class="num">0.52</td><td class="num">—</td><td class="num">—</td><td class="num">—</td></tr>
+</table>
+<p class="note">肉眼检查：每 0.75 秒抽一帧，可疑处逐帧放大确认；正常的快速转身、开枪火光、烟雾、狙击镜黑边不算。</p>
+
+<h2><span class="no">④</span>分组消融：换掉或切断「谁和谁直连」</h2>
+<p class="note" style="margin-top:-6px">同一权重、同一输入，只改分组 / 切断全部通信 / 只换随机种子。4 人示例 2 和 5（两人真有共同画面的两段）。</p>
+<table class="txt">
+  <colgroup><col style="width:16%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"><col style="width:14%"></colgroup>
+  <tr><th rowspan="2"><span class="src me">本次测</span></th><th colspan="3">示例 2</th><th colspan="3">示例 5</th></tr>
+  <tr><th>0–2 秒<br><small>对得上的点 ÷ 随机 ↑</small></th><th>4–8 秒<br><small>对得上的点 ÷ 随机 ↑</small></th><th>GeoKPM ↑<br><small>不除以真实</small></th><th>0–2 秒<br><small>对得上的点 ÷ 随机 ↑</small></th><th>4–8 秒<br><small>对得上的点 ÷ 随机 ↑</small></th><th>GeoKPM ↑<br><small>不除以真实</small></th></tr>
+  <tr><td>真实录像（参照）</td><td class="num">21.9×</td><td class="num">22.1×</td><td class="num">36.3%</td><td class="num">12.1×</td><td class="num">33.6×</td><td class="num">50.8%</td></tr>
+  <tr><td>官方分组</td><td class="num">26.0×</td><td class="num">0.4×</td><td class="num">18.9%</td><td class="num">14.2×</td><td class="num">1.7×</td><td class="num">26.2%</td></tr>
+  <tr><td><b>只换 seed</b></td><td class="num">30.1×</td><td class="num">2.7×</td><td class="num">28.1%</td><td class="num">5.9×</td><td class="num">1.1×</td><td class="num">22.3%</td></tr>
+  <tr><td><b>不通信</b><br><small>两个 seed 的范围</small></td><td class="num">24.4–29.3×</td><td class="num">0.6–2.0×</td><td class="num">18.3–18.5%</td><td class="num">10.6–13.1×</td><td class="num">1.2–2.0×</td><td class="num"><b>12.6–14.7%</b></td></tr>
+</table>
+<p class="note">GeoKPM 按论文公式，只算能看到同一处的视角对。</p>
+<table class="txt" style="margin-top:10px">
+  <colgroup><col style="width:22%"><col style="width:78%"></colgroup>
+  <tr><td><b>单次生成比不出分组和通信的作用</b></td><td>只换 seed 带来的变化，和换分组、切断通信一样大。论文表 2 每种做法也只报了一个数，没有误差棒。</td></tr>
+  <tr><td><b>开头的一致性不是通信带来的</b></td><td>切断全部通信后，0–2 秒对得上的程度和官方一样，两个示例、两个 seed 方向一致，所以开头那部分来自共用的第一帧和相机位姿。示例 5 不通信的 GeoKPM 两次都偏低，是通信可能有用的唯一迹象，样本太少，下不了结论。</td></tr>
+</table>
+<p class="note" style="margin-top:10px">配错分组、只走全局、像素差、PSNR、位置命中、按帧自助区间、具体例子截图和对比视频等细表见 <code>复现结果.md</code> 第 7 节。</p>
+
+<h2><span class="no">⑤</span>记忆测试：转开再转回，还记得原来的画面吗</h2>
+<p class="note" style="margin-top:-6px">4 人示例 1–3，只改玩家 1 的输入：位置不动、不按键，先看 A 处 1.6 秒，0.6 秒转身 180°，背对一段时间，再 0.6 秒转回原朝向。拿转回后的画面和「一直不转」那次的同一帧比。秒数是视频秒，括号里是游戏秒；第 0 帧不算。模型的记忆窗口是 84 帧，合 4.2 秒（游戏 2.6 秒）。</p>
+<table class="txt">
+  <colgroup><col style="width:13%"><col style="width:13%"><col style="width:9%"><col style="width:15%"><col style="width:17%"><col style="width:17%"><col style="width:16%"></colgroup>
+  <tr><th>背对多久</th><th>比较的帧</th><th>A 在窗口里</th><th>LPIPS ↓（3 例平均）<span class="src me">本次测</span></th><th>每个示例<br><small>示例 1 / 2 / 3</small></th><th>同位匹配 ↑<br><small>平均（示例 1 / 2 / 3）</small></th><th>SIFT 内点（允许平移）</th></tr>
+  <tr><td>0（不停留）</td><td class="num">2.9–3.3 秒</td><td class="num">是</td><td class="num"><b>0.424</b><div class="bar" style="width:42%"></div></td><td class="num">0.56 / 0.36 / 0.35</td><td class="num"><b>80</b><br><small>0 / 0 / 240</small></td><td class="num">3 / 52 / 10</td></tr>
+  <tr><td><b>0.4 秒</b><br><small>游戏 0.25 秒</small></td><td class="num">3.3–3.65 秒</td><td class="num">是</td><td class="num"><b>0.504</b><div class="bar" style="width:50%"></div></td><td class="num">0.58 / 0.51 / 0.43</td><td class="num"><b>35</b><br><small>1 / 2 / 103</small></td><td class="num">1–11</td></tr>
+  <tr><td><b>0.8 秒</b><br><small>游戏 0.5 秒</small></td><td class="num">3.7–4.05 秒</td><td class="num">是</td><td class="num"><b>0.529</b><div class="bar" style="width:53%"></div></td><td class="num">0.56 / 0.49 / 0.53</td><td class="num"><b>0</b><br><small>0 / 0 / 0</small></td><td class="num">1–11</td></tr>
+  <tr><td><b>1.2 秒</b><br><small>游戏 0.75 秒</small></td><td class="num">4.1–4.45 秒</td><td class="num">是</td><td class="num"><b>0.544</b><div class="bar" style="width:54%"></div></td><td class="num">0.57 / 0.52 / 0.54</td><td class="num"><b>1</b><br><small>1 / 0 / 2</small></td><td class="num">1–11</td></tr>
+  <tr><td><b>1.6 秒</b><br><small>游戏 1 秒</small></td><td class="num">4.5–4.9 秒</td><td class="num">是</td><td class="num"><b>0.577</b><div class="bar" style="width:58%"></div></td><td class="num">0.64 / 0.54 / 0.55</td><td class="num"><b>0</b></td><td class="num">1 / 2 / 2</td></tr>
+  <tr><td><b>2.4 秒</b><br><small>游戏 1.5 秒</small></td><td class="num">5.3–5.7 秒</td><td class="num">是</td><td class="num"><b>0.568</b><div class="bar" style="width:57%"></div></td><td class="num">0.58 / 0.54 / 0.59</td><td class="num"><b>0</b></td><td class="num">3 / 5 / 3</td></tr>
+  <tr><td><b>3.2 秒</b><br><small>游戏 2 秒</small></td><td class="num">6.1–6.5 秒</td><td class="num">否</td><td class="num"><b>0.575</b><div class="bar" style="width:57%"></div></td><td class="num">0.59 / 0.58 / 0.56</td><td class="num"><b>0</b></td><td class="num">0 / 2 / 1</td></tr>
+  <tr><td><b>4.8 秒</b><br><small>游戏 3 秒</small></td><td class="num">7.7–8.1 秒</td><td class="num">否</td><td class="num"><b>0.645</b><div class="bar" style="width:64%"></div></td><td class="num">0.70 / 0.61 / 0.63</td><td class="num"><b>0</b></td><td class="num">1 / 0 / 1</td></tr>
+  <tr><td>对照：一直不转</td><td class="num">同上</td><td class="num">—</td><td class="num">0.15–0.24<div class="bar" style="width:20%;background:var(--muted);opacity:.5"></div></td><td class="num">—</td><td class="num">1290–1540</td><td class="num">相邻帧 140–800</td></tr>
+  <tr><td>随机水平：背对时的画面</td><td class="num">—</td><td class="num">—</td><td class="num">0.62<div class="bar" style="width:62%;background:var(--muted);opacity:.35"></div></td><td class="num">—</td><td class="num">0</td><td class="num">—</td></tr>
+</table>
+<p class="note">同位匹配：两帧相机位姿完全相同，LoFTR 匹配点前后相距 8 像素以内的个数。SIFT 内点允许整体平移，用来排除「同一处景只是转偏了一点」——如果只是转偏，应该有几十到几百个。逐像素能对上的只有不停留就转回；背对 0.4 秒时 3 个示例只剩 1 个还对得上（同位匹配 103），背对 0.8 秒起一个都没有。大物体的布局有时能撑到 0.8–1.2 秒，但位置和细节在变；背对 1.6 秒起完全换了一处景。这些都发生在 4.2 秒的记忆窗口以内，分数是逐档变差，没有突然跳变，所以只能说「背对 0.4 到 0.8 秒之间开始对不上」。</p>
+
+<div class="errs" style="margin-top:14px">
+  <div class="err"><img src="repro/results/memtest/memtest_short_scores/grid_short_back_vs_stare.jpg" alt="短时长">
+    <p class="where">每个示例两行：上行最左是 A 处，其余是「一直不转」那次的同一帧；下行是转回后的画面，从左到右背对 0 / 0.4 / 0.8 / 1.2 / 1.6 秒。</p></div>
+  <div class="err"><img src="repro/results/memtest/memtest_scores/grid_back_vs_stare.jpg" alt="转回后 vs 一直不转">
+    <p class="where">每个示例两行：上行最左是 A 处（第 31 帧），其余是「一直不转」那次的同一帧；下行是转回后的画面，从左到右背对 0 / 1.6 / 2.4 / 3.2 / 4.8 秒。</p></div>
+</div>
+<table style="margin-top:14px" class="txt">
+  <colgroup><col style="width:9%"><col style="width:23%"><col style="width:34%"><col style="width:34%"></colgroup>
+  <tr><th>示例</th><th>背对 0</th><th>背对 0.4–1.2 秒</th><th>背对 ≥ 1.6 秒</th></tr>
+  <tr><td>示例 1</td><td>箱子和白墙都在，但多出一团火</td><td>门、箱子、墙大体还在，箱子的形状和位置在变</td><td>门和箱子没了，变成一面墙、一条巷子或一块指示牌；背对 4.8 秒时手里的武器也换了样</td></tr>
+  <tr><td>示例 2</td><td>和不转的几乎一样</td><td>0.4 秒凭空多出一块金色的 A 点大牌子；0.8、1.2 秒是同类石墙，细节不同</td><td>1.6 秒又多出 A 点牌子，门洞位置不对</td></tr>
+  <tr><td>示例 3</td><td>蓝色集装箱在，对</td><td>0.4 秒还对；0.8 秒多出一个敌人和火；1.2 秒变成烟雾和墙</td><td>集装箱只剩一部分、位置不对，周围变成拱门和街道，还起火；更久后集装箱也没了</td></tr>
+</table>
+<p class="note">每种时长 3 个示例、各生成 1 次。两轮里「一直不转」的视频逐像素相同，可以合在一起比。完整记录：<code>repro/results/memtest/解读.md</code>。</p>
+
+<h2><span class="no">⑥</span>发现的问题和设想的改进</h2>
+<p class="note" style="margin-top:-6px">「证据」是这次测到的；「设想的原因」「设想的改进」都没有验证过。</p>
+<table class="txt">
+  <colgroup><col style="width:16%"><col style="width:32%"><col style="width:26%"><col style="width:26%"></colgroup>
+  <tr><th>问题</th><th>证据<span class="src me">本次测</span></th><th>设想的原因</th><th>设想的改进</th></tr>
+  <tr><td>一致性 2 秒后就塌</td><td>对得上的点 ÷ 随机：0–2 秒 16.9× → 2.1× → 1.6× → 0.7×（真实录像 9.5–21.2×）；别的玩家位置 30% → 6–8 秒 0%</td><td>只有第 0 帧是真实画面，之后每段都接着自己生成的画面往下生成，误差越积越多</td><td>训练时让模型接着自己生成的上文继续生成（self-forcing 一类），缩小训练和推理的差别</td></tr>
+  <tr><td><b>别的玩家画不对</b><br><small>该有的人没有、没人的地方多出人</small></td><td>位置命中 13%，真实 62%；真实画对的 157 次里，生成也画对的只有 32 次；10 人示例玩家 3 近处画了人，记录里那里没人</td><td>模型拿到的是每个人自己的相机位姿，「别人应出现在我画面哪里」要靠跨视角注意力自己推</td><td>把其他玩家投影到我画面里的位置（框或热图）作为额外输入</td></tr>
+  <tr><td>转开再转回，不记得原来的画面</td><td>背对 0.4 秒 3 个示例只剩 1 个对得上，0.8 秒起一个都没有；1.6 秒起完全换了一处景（LPIPS 0.577，随机 0.62）。这时 A 还在 4.2 秒的记忆窗口里</td><td>记忆窗口里虽然还有 A 的帧，模型并不用它们重画；能保持的时间不到 0.8 秒</td><td>按相机位姿从历史里取回看过同一处的帧，显式作为条件（检索式记忆），而不只是留在注意力窗口里</td></tr>
+  <tr><td>手里的枪换了样子，爆炸和烟画不出来</td><td>人工看 37 个画面：武器大类对 95%，但同一把只有 78%（AK47 画成 M4、换皮肤）；真实录像里的爆炸 / 烟 / 火，生成只画出 47%，2 秒后降到 37–48%，另有 23% 是凭空多出来的火；墙上的字 7.5 秒变乱码</td><td>输入里只有武器编号，没有外观；爆炸多半是别人的雷，要靠玩家之间传信息</td><td>把第 0 帧（尤其手部和武器区域）一直留作参考；把别的玩家扔雷、开枪的事件显式告诉每个玩家</td></tr>
+  <tr><td>扔道具的动作没画出来</td><td>4 人示例 5 玩家 1：真实录像扔出燃烧瓶起火；生成画面手里空的，也没有火</td><td>投掷类动作在训练数据里占比小</td><td>按动作类型统计，对少见动作多采样</td></tr>
+  <tr><td>超出训练人数时几何接近瞎猜</td><td>GeoKPM 6 / 8 / 10 人 14.5 / 10.6 / 12.9%，和随机（13.1 / 10.1 / 12.4%）一样；对得上的点 4 人 6.2 倍随机，6 / 8 / 10 人 1.1 / 1.3 / 1.5 倍；8 人位置命中 0 / 74</td><td>只用 4 人数据训练，6 人以上的组数、组大小没见过</td><td>用 OpenCS2 的 6–10 人样本微调</td></tr>
+  <tr><td>单个视频比不出通信和分组的作用</td><td>只换随机种子带来的变化，和换分组、切断全部通信一样大；切断通信后开头 0–2 秒对得上的程度和官方一样（示例 2：24.4–29.3× 对 26.0×）；示例 5 不通信的 GeoKPM 两次都偏低（12.6–14.7% 对 26.2%），是唯一像通信有用的迹象</td><td>开头的一致性来自共用的第一帧和相机位姿；一次生成的随机性比通信带来的变化大</td><td>每种做法跑 3–5 个随机种子、多个示例，再比平均值和区间；同时测训练时就不通信的模型</td></tr>
+</table>
+
+<h3 style="margin-top:28px">论文里值得追问的地方</h3>
+<table class="txt">
+  <colgroup><col style="width:22%"><col style="width:78%"></colgroup>
+  <tr><th>地方</th><th>具体</th></tr>
+  <tr><td>没写 GeoKPM 要除以真实录像</td><td>OpenLongTail 的公式只算「几何有效的匹配占多少」，按它算生成只有 18.6%；除以真实录像后才是 61.5%（示例 2、5 各 52%），和论文的 54% 对得上。论文没写这一步，读者很容易以为一半的匹配点都对得上。RotErr / TransErr / CamMC 也没报真实录像能得多少：我们测的真实录像有 0.157 / 0.394 / 0.616，这部分来自估相机的方法，不是模型</td></tr>
+  <tr><td>没有误差棒</td><td>每个设置只评 100 个样本，表 1、表 2 都是单个数；我们测到只换随机种子的差别就和换分组一样大</td></tr>
+  <tr><td>GeoKPM 的细节没写</td><td>要不要除以真实录像、选哪些视角对、哪些帧、哪 100 段样本都没写，代码也没公开；我们推断的口径（除以真实）能对上 54%，但只用了 2 段有共同画面的示例</td></tr>
+  <tr><td>基线是作者重新实现的</td><td>Solaris、γ-World 的实现没公开</td></tr>
+  <tr><td>领先幅度小的地方</td><td>4 → 8 人 GeoKPM 51.05%，Solaris 50.37%，只高 0.7（我们测 8 人：几何有效的匹配 10.6%，和随机 10.1% 一样）；4 人 SSIM 0.5005，γ-World 0.5009 更高</td></tr>
+  <tr><td>只放了 4 人权重</td><td>6 人模型、EgoTeam 模型、基线模型都没放，表 1 只能对照 4 人那一行</td></tr>
+  <tr><td>训练参数对不上</td><td>论文说只训注意力、动作和相机模块（FFN 冻结），我们跑官方训练时可训练参数 51 亿（原因待查）</td></tr>
+</table>
+
+<h2><span class="no">⑦</span>显存变化</h2>
+
+<h3 style="margin-top:4px">随人数<span class="src me">本次测</span></h3>
+<div class="mem">
+  <div class="row"><span class="lab">4 人</span><div class="track"><div class="seg" style="width:24.0%">24.9</div><div class="seg s2" style="width:22.5%">23.3</div></div><span class="tot">48.2 GiB · 2 张卡</span></div>
+  <div class="row"><span class="lab">6 人</span><div class="track"><div class="seg" style="width:22.0%">22.8</div><div class="seg s2" style="width:20.5%">21.2</div><div class="seg" style="width:20.5%">21.2</div></div><span class="tot">65.1 GiB · 3 张卡</span></div>
+  <div class="row"><span class="lab">8 人</span><div class="track"><div class="seg" style="width:27.2%">28.2</div><div class="seg s2" style="width:25.6%">26.6</div><div class="seg" style="width:25.6%">26.6</div></div><span class="tot">81.3 GiB · 3 张卡</span></div>
+  <div class="row"><span class="lab">10 人</span><div class="track"><div class="seg" style="width:20.7%">21.5</div><div class="seg s2" style="width:19.1%">19.8</div><div class="seg" style="width:19.1%">19.8</div><div class="seg s2" style="width:19.1%">19.8</div><div class="seg" style="width:19.1%">19.8</div></div><span class="tot">100.6 GiB · 5 张卡</span></div>
+  <p class="note">去噪阶段的显存峰值，一段是一张卡（GiB）。</p>
+</div>
+
+<table style="margin-top:14px">
+  <tr><th></th><th>4 人</th><th>6 人</th><th>8 人</th><th>10 人</th></tr>
+  <tr><td>去噪时总显存</td><td class="num">48.2 GiB</td><td class="num">65.1 GiB</td><td class="num">81.3 GiB</td><td class="num">100.6 GiB</td></tr>
+  <tr><td>平均每人</td><td class="num">12.1 GiB</td><td class="num">10.9 GiB</td><td class="num">10.2 GiB</td><td class="num">10.1 GiB</td></tr>
+  <tr><td>去噪 50 步用时</td><td class="num">11.3 分钟</td><td class="num">16.3 分钟</td><td class="num">20.1 分钟</td><td class="num">29.2 分钟</td></tr>
+  <tr><td>平均每人</td><td class="num">2.8 分钟</td><td class="num">2.7 分钟</td><td class="num">2.5 分钟</td><td class="num">2.9 分钟</td></tr>
+</table>
+
+<h3 style="margin-top:28px">和官方对比</h3>
+<table>
+  <tr><th></th><th>4 人</th><th>10 人</th></tr>
+  <tr><td><b>本次</b><span class="src me">本次测</span><br><small>去噪显存 + T5 的 10.6 GiB</small></td><td class="num">58.8 GiB</td><td class="num">111.2 GiB</td></tr>
+  <tr><td>官方单卡<span class="src pa">官方 README 测</span></td><td class="num">59.9 GiB</td><td class="num">约 106 GiB</td></tr>
+</table>
+
+<h3 style="margin-top:28px">一次生成里的变化（4 人示例 1）<span class="src me">本次测</span></h3>
+<table class="txt">
+  <colgroup><col style="width:16%"><col style="width:18%"><col style="width:18%"><col style="width:48%"></colgroup>
+  <tr><th>阶段</th><th>卡 1 峰值</th><th>卡 2 峰值</th><th>显卡上有什么</th></tr>
+  <tr><td>加载</td><td class="num">26.8 GiB</td><td class="num">0</td><td>T5、DiT、VAE</td></tr>
+  <tr><td>编码提示词</td><td class="num">26.5 GiB</td><td class="num">0</td><td>T5、VAE</td></tr>
+  <tr><td>去噪 50 步</td><td class="num">24.9 GiB</td><td class="num">23.3 GiB</td><td>DiT 各 15 层 + 缓存</td></tr>
+  <tr><td>解码</td><td class="num">24.3 GiB</td><td class="num">22.8 GiB</td><td>VAE</td></tr>
+</table>
+
+<p class="note" style="margin-top:28px">文件：视频在 <code>repro/results/</code>，测量脚本在 <code>repro/eval/</code>，完整记录在 <code>复现结果.md</code>。</p>
+
+</main>
+<script>
+  const R = "repro/results/";
+  const items = {
+    "4p1": { v: "4players/video1", s: "4players/all5_middle_frames.jpg",
+             c: "<b>4 人 · 示例 1（Ancient）</b>：玩家 2 架着狙击镜看巷子，玩家 3、4 面前有烟雾，玩家 1 在遗迹里遇到敌人。" },
+    "4p2": { v: "4players/video2", s: "4players/all5_middle_frames.jpg",
+             c: "<b>4 人 · 示例 2（Ancient）</b>：玩家 1 从刀切到冲锋枪，玩家 2 持刀摸到敌人身后，玩家 3 拿着香蕉，玩家 4 开枪后起了爆炸。" },
+    "4p3": { v: "4players/video3", s: "4players/all5_middle_frames.jpg",
+             c: "<b>4 人 · 示例 3（Ancient）</b>：玩家 3 在石墙后和敌人交火，玩家 4 前方爆炸起烟，玩家 2 由刀切到狙。" },
+    "4p4": { v: "4players/video4", s: "4players/all5_middle_frames.jpg",
+             c: "<b>4 人 · 示例 4（Ancient）</b>：玩家 1 在尘土里持步枪推进，玩家 2 拿狙守在 B 点墙边，玩家 3 穿过长满植物的遗迹。" },
+    "4p5": { v: "4players/video5", s: "4players/all5_middle_frames.jpg",
+             c: "<b>4 人 · 示例 5（Ancient）</b>：窄巷里击倒敌人，另一名玩家上楼梯后冲出门外。" },
+    "6p":  { v: "4infer6/video1", s: "4infer6/video1_contact_sheet.jpg",
+             c: "<b>6 人（Overpass）</b>：4 人模型直接生成 6 人。桥下、运河边、石墙巷子各有人，玩家 5 面前有烟雾。" },
+    "8p":  { v: "4infer8/video1", s: "4infer8/video1_contact_sheet.jpg",
+             c: "<b>8 人（Nuke）</b>：室内走廊、A 点、仓库和屋顶同时生成，屋顶上的玩家 3 面前一直有一个人物。" },
+    "10p": { v: "4infer10/video1", s: "4infer10/video1_contact_sheet.jpg",
+             c: "<b>10 人（Mirage）</b>：蓝墙、木箱、室内楼梯等场景同时生成。7、8、9 号几乎不动，因为输入里他们整段视角只转了 0.4°–5°。" }
+  };
+  const caps = {
+    "4players/all5_middle_frames.jpg": "5 个 4 人示例各取第 4.1 秒那一帧：一行一个示例，一列一个玩家。",
+    "4infer6/video1_contact_sheet.jpg": "6 人：第 0、4.1、8.2 秒三帧，一行一个时刻，一列一个玩家。",
+    "4infer8/video1_contact_sheet.jpg": "8 人：第 0、4.1、8.2 秒三帧，一行一个时刻，一列一个玩家。",
+    "4infer10/video1_contact_sheet.jpg": "10 人：第 0、4.1、8.2 秒三帧，每个时刻占两行（上行 1–5 号，下行 6–10 号）。"
+  };
+  const v = document.getElementById("ov"), cap = document.getElementById("ovcap");
+  const sh = document.getElementById("sheet"), shc = document.getElementById("sheetcap");
+  function show(k, play) {
+    const it = items[k];
+    document.querySelectorAll("#sw button").forEach(x => x.classList.toggle("on", x.dataset.k === k));
+    if (play) { v.src = R + it.v + "/generated_action_camera.mp4"; v.play().catch(() => {}); }
+    cap.innerHTML = it.c;
+    sh.src = R + it.s; shc.textContent = caps[it.s];
+  }
+  document.querySelectorAll("#sw button").forEach(b => b.addEventListener("click", () => show(b.dataset.k, true)));
+  document.querySelectorAll("#rgsw button").forEach(b => b.addEventListener("click", () => {
+    document.querySelectorAll("#rgsw button").forEach(x => x.classList.toggle("on", x === b));
+    const rg = document.getElementById("rg"); const n = b.dataset.v;
+    rg.poster = ""; rg.src = R + "4players/video" + n + "_real_vs_gen.mp4"; rg.play().catch(() => {});
+  }));
+  show("4p1", false);
+</script>
+</body>
+</html>

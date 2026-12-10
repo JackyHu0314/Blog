@@ -9,8 +9,20 @@ import { usePageTitle } from '../hooks/usePageTitle'
 
 // Chooses the journal whose photo opens the home page as a full-bleed still.
 // `entries` is the journals array; each may carry `image: { src, alt, width, height }`.
-// Return one journal object, or null to fall back to the featured record cover.
+// Return one journal object, or null to fall back to the plain home still below.
 const HERO_MIN_WIDTH = 1200
+
+// Shown on its own, with no caption or link, while no journal has a photo to offer.
+// The Listening room below already shows the featured record, so the hero must not repeat it.
+const HOME_STILL = {
+  src: '/images/journal/someday.jpg',
+  alt: {
+    zh: '海边的共享长桌旁，人们正使用笔记本电脑工作',
+    en: 'People working on laptops at a shared table overlooking the sea',
+  },
+  width: 1279,
+  height: 1702,
+}
 
 const byNewest = (a, b) => b.date.localeCompare(a.date)
 
@@ -39,23 +51,30 @@ export default function Landing() {
         title: tr(hero.title),
         to: `/journal/${hero.id}`,
       }
-    : {
-        src: featuredTrack.cover,
-        alt: '',
-        kicker: `Now playing · ${tr(featuredTrack.artist)}`,
-        title: tr(featuredTrack.title),
-        to: '/music',
-      }
+    : null
 
   return (
     <article className="home-page home-page--cinema">
-      <Link className="cine-hero" to={still.to}>
-        <StillImage src={still.src} alt={still.alt} fetchPriority="high" />
-        <div className="cine-hero-caption">
-          <p className="cine-kicker">{still.kicker}</p>
-          <h1>{still.title}</h1>
-        </div>
-      </Link>
+      {still ? (
+        <Link className="cine-hero" to={still.to}>
+          <StillImage src={still.src} alt={still.alt} fetchPriority="high" />
+          <div className="cine-hero-caption">
+            <p className="cine-kicker">{still.kicker}</p>
+            <h1>{still.title}</h1>
+          </div>
+        </Link>
+      ) : (
+        <figure className="cine-hero">
+          <StillImage
+            src={HOME_STILL.src}
+            alt={tr(HOME_STILL.alt)}
+            width={HOME_STILL.width}
+            height={HOME_STILL.height}
+            fetchPriority="high"
+          />
+          <h1 className="sr-only">Jacky&apos;s Blog</h1>
+        </figure>
+      )}
 
       <header className="cine-intro animate-block animate-block--late">
         <div className="cine-intro-lead">

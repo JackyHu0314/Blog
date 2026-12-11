@@ -6,7 +6,7 @@ Fork 自 [Axi404/todo](https://github.com/Axi404/todo)（MIT，见 [LICENSE](LIC
 
 ## 和原项目的区别
 
-- **两个人**：两个人共用一个密码（`PASSWORD_SHARED`）。进门以后在「你是谁？」页面选身份，右上角可以随时切换，每次改动记在选的那个人名下（`GET /api/log`）。也可以每人设一个自己的密码（`PASSWORD_A`、`PASSWORD_B`），用自己的密码登录就不用再选。登录状态保留 180 天。
+- **两个人**：现在不设密码（`wrangler.jsonc` 里 `NO_PASSWORD` 是 `"1"`），打开以后在「你是谁？」页面选身份就能进，右上角可以随时切换，每次改动记在选的那个人名下（`GET /api/log`）。要加回密码，就去掉 `NO_PASSWORD`，再设一个共用密码 `PASSWORD_SHARED`（进门后照样选身份），或者每人一个 `PASSWORD_A`、`PASSWORD_B`。
 - **谁的事**：每条可以标成某一个人的，或者「一起」的。条目上会显示彩色标签，编辑时在「谁的」那一行选，概览下面按人数还没做完的条数。添加时开头写 `@名字` 或 `@一起` 也行。
 - **交给对方**：原来的「交给 Agent」改成交给另一个人，交出去的事排在最上面，显示交出去多久、上次看是什么时候。两个人的称呼在 设置 → 两个人 里改。
 - **约会**：谁都可以发起，只填大概几点开始、几点结束，对方可以答应、换个时间或者拒绝。换时间就是把申请发回给对方，确认之前不算定下来。确认后会进日历，可以一键加到手机日历（`/api/dates/:id/ics`）。纪念日和生日在设置里填，会显示倒数。
@@ -14,7 +14,7 @@ Fork 自 [Axi404/todo](https://github.com/Axi404/todo)（MIT，见 [LICENSE](LIC
 - **配色**：用苹果系统色，iOS 的浅色和深色两套（浅灰底、白卡片、系统蓝，今天用红色标出），取值来自 [Innei/apple-uikit-colors](https://github.com/Innei/apple-uikit-colors)（MIT）。
 - **给 AI 用**：`/mcp` 是一个 MCP 接口，Codex 这类 AI 可以用来操作看板。只有 6 个工具：overview（概况）、add_todo、complete_todo、list_schedule、add_schedule、remove_schedule。每次只返回几行纯文字，不会把整个看板发过去，省 token。每人一把自己的钥匙，登录后在 设置 →「给 AI 用（Codex）」里复制配置，粘到 `~/.codex/config.toml`，也可以在那里一键重置钥匙。钥匙由 `SESSION_SECRET` 算出来，不需要另设密钥。
 - **存储**：原来是 Node 加 `node:sqlite` 加 nginx，这里换成一个 Worker 加一个 SQLite Durable Object（`worker/`）。`core/` 和 `web/` 基本沿用原项目。
-- **私密**：设好密码之前，看板什么都不响应。所有页面和脚本都要登录才能看。不开 `*.workers.dev` 地址和预览地址，加了 `noindex` 和 `robots.txt`，安全响应头和原项目的 nginx 配置一致，登录失败有次数限制。
+- **私密**：不开 `*.workers.dev` 地址和预览地址，加了 `noindex` 和 `robots.txt`，安全响应头和原项目的 nginx 配置一致。不设密码时，知道网址的人都能打开；设了密码以后所有页面和脚本都要登录，登录失败有次数限制，没设密码又没开 `NO_PASSWORD` 时什么都不响应。
 - **去掉的部分**：Canvas LMS 同步、示例站、新手引导自动弹出、nginx 部署脚本。
 
 ## 给 Codex 用

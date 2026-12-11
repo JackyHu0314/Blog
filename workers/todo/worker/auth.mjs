@@ -4,7 +4,8 @@
 // - Who you are: chosen on /who after signing in with the shared password (an own password says it already), kept in a
 //   second cookie, and switchable at any time from the header. Every change is logged under that person's letter; the names
 //   shown for a and b are in the board's settings.
-// The board refuses everything (fails closed) until a password is set.
+// The board refuses everything (fails closed) until a password is set, unless NO_PASSWORD is "1" (wrangler.jsonc): then
+// anyone who opens it only picks who they are, and agent keys still say whose AI is calling.
 //
 // - Scripts: send Authorization: Bearer <password> (with the shared password, X-Todo-Who: a or b says who; a by default).
 // - AI agents (Codex and the like, through /mcp): send Authorization: Bearer <agent key>. Each person has a key of their own,
@@ -33,6 +34,12 @@ async function hmac(secret, msg) {
   const key = await crypto.subtle.importKey("raw", enc.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   return b64url(await crypto.subtle.sign("HMAC", key, enc.encode(msg)));
 }
+
+/** No passwords at all: the board is open to whoever has the address (NO_PASSWORD = "1") */
+export const openMode = (env) => env.NO_PASSWORD === "1";
+
+/** Who a request says it is without signing in: the who cookie, or X-Todo-Who for scripts; null when neither */
+export const claimedWho = (req) => person(cookies(req)[WHO_COOKIE]) ?? person(req.headers.get("x-todo-who"));
 
 /** The passwords { a, b, shared } (any may be empty), or null when nobody could sign in */
 export function passwordsOf(env) {
@@ -65,8 +72,9 @@ export async function checkPassword(pw, given) {
   return null;
 }
 
-/** A person's agent key: "tk_b_" and 32 characters */
+/** A person's agent key: "tk_b_" and 32 characters. Needs SESSION_SECRET when there are no passwords to derive it from */
 export async function agentKey(env, pw, who, version = 0) {
+  if (!env.SESSION_SECRET && !pw.a && !pw.b && !pw.shared) throw new Error("没有 SESSION_SECRET，给不了钥匙");
   return `tk_${who}_${(await hmac(secretOf(env, pw), `couple-todo-agent:${who}:${version}`)).slice(0, 32)}`;
 }
 

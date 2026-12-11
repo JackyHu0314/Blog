@@ -17,6 +17,8 @@
     "bindings": [{ "name": "BOARD", "class_name": "Board" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Board"] }],
+  // "1": no passwords, anyone with the address picks who they are and gets in (worker/auth.mjs)
+  "vars": { "NO_PASSWORD": "1" },
   "observability": { "enabled": true }
   // Secrets (not in this file): PASSWORD_A, PASSWORD_B, SESSION_SECRET
   //   npx wrangler secret put PASSWORD_A

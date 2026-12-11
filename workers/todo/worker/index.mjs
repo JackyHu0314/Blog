@@ -61,7 +61,8 @@ async function handle(req, env) {
   if (path === "/api/health") return json(200, { ok: true });
   if (method === "GET" && (path.startsWith("/fonts/") || ICONS.has(path))) return env.ASSETS.fetch(req);
 
-  const pw = auth.passwordsOf(env);
+  const open = auth.openMode(env);
+  const pw = auth.passwordsOf(env) ?? (open ? { a: "", b: "", shared: "" } : null);
   if (!pw) return path.startsWith("/api/") ? json(503, { error: "还没设置密码" }) : page(503, auth.notReadyPage);
   // Other web pages cannot use a signed-in browser to change the board
   if (method !== "GET" && method !== "HEAD") {
@@ -73,6 +74,8 @@ async function handle(req, env) {
   const secure = url.protocol === "https:";
 
   // ---- Signing in and out ----
+  // No passwords: there is nothing to sign in to, only "who are you?"
+  if (open && (path === "/login" || path === "/api/login")) return redirect(`/who?next=${encodeURIComponent(url.searchParams.get("next") ?? "/")}`);
   if (path === "/login" && method === "GET") {
     const title = await board.title();
     return page(200, auth.loginPage({ next: url.searchParams.get("next") ?? "/", error: auth.LOGIN_ERRORS[url.searchParams.get("err")] ?? "", title }));
@@ -90,9 +93,10 @@ async function handle(req, env) {
     if (whose !== "shared") set.push(auth.whoCookie(whose, secure));
     return withCookies(redirect(whose === "shared" ? `/who?next=${encodeURIComponent(next)}` : next), set);
   }
-  if (path === "/logout") return withCookies(redirect("/login"), auth.clearCookies(secure));
+  if (path === "/logout") return withCookies(redirect(open ? "/who" : "/login"), auth.clearCookies(secure));
 
-  const session = await auth.sessionOf(env, pw, req, (w) => board.keyVersion(w));
+  let session = await auth.sessionOf(env, pw, req, (w) => board.keyVersion(w));
+  if (!session && open) session = { who: auth.claimedWho(req), browser: true };
   if (!session) {
     if (method === "GET" && !path.startsWith("/api/")) return redirect(`/login?next=${encodeURIComponent(path + url.search)}`);
     return json(401, { error: "要先登录" });

@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { askHidden, importBoard } from "./cli.mjs";
+import { askHidden, importBoard, needsPassword } from "./cli.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const file = resolve(here, process.argv[2] ?? "seed.local.json");
@@ -13,7 +13,7 @@ const origin = process.argv[3] ?? "https://todo.jackyhu.top";
 const doc = JSON.parse(readFileSync(file, "utf8"));
 
 console.log(`要把 ${file}（${doc.sections?.length ?? 0} 个分区，${doc.items?.length ?? 0} 条）导入 ${origin}，会替换看板上现有的全部内容。`);
-const password = await askHidden("你的看板密码：");
+const password = (await needsPassword(origin)) ? await askHidden("看板密码：") : "";
 try {
   const body = await importBoard(file, origin, password);
   console.log(`好了：看板现在有 ${body.items?.length ?? "?"} 条。`);

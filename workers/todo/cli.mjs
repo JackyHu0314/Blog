@@ -34,13 +34,20 @@ export function ask(prompt) {
   });
 }
 
+/** Whether the board at origin needs a password (false when it runs with NO_PASSWORD) */
+export async function needsPassword(origin) {
+  try { return !(await fetch(new URL("/api/me", origin), { headers: { "x-todo-who": "a" } })).ok; } catch { return true; }
+}
+
 /** Replaces the board at origin with the one in file. Retries for a while: a new custom domain takes a minute to answer */
 export async function importBoard(file, origin, password, { tries = 1 } = {}) {
   const doc = JSON.parse(readFileSync(file, "utf8"));
   const url = new URL("/api/import?replace=1", origin);
   for (let k = 1; ; k++) {
     try {
-      const r = await fetch(url, { method: "POST", headers: { authorization: `Bearer ${password}`, "content-type": "application/json" }, body: JSON.stringify(doc) });
+      const headers = { "content-type": "application/json", "x-todo-who": "a" };
+      if (password) headers.authorization = `Bearer ${password}`;
+      const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(doc) });
       const body = await r.json().catch(() => ({}));
       if (r.ok) return body;
       if (k >= tries || r.status === 401 || r.status === 400) throw new Error(`${r.status} ${body.error ?? r.statusText}`);

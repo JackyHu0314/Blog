@@ -17,6 +17,8 @@ dist-ssr
 workers/**/.dev.vars
 workers/**/.wrangler/
 workers/comments/wrangler.local.jsonc
+# the todo board's personal first data (names, schedule, dates): imported once, never committed
+workers/todo/seed.local.json
 
 # Editor directories and files
 .vscode/*

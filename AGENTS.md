@@ -21,6 +21,8 @@
 - Static build output is generated in `dist/`.
 - GitHub Pages deployment uses the generated static files plus `CNAME` for `www.jackyhu.top`.
 - Comments are served by the Cloudflare Worker in `workers/comments/` with a D1 database binding.
+- The private two-person ToDo board (a fork of Axi404/todo, MIT) is the Worker in `workers/todo/` at `todo.jackyhu.top`, with its data in a SQLite Durable Object. First setup is `npm run todo:setup` (interactive: login, deploy, passwords, first import); run it locally with `npm run todo:dev`, redeploy with `npm run todo:deploy`; passwords are Worker secrets (`PASSWORD_A`, `PASSWORD_B`, `SESSION_SECRET`), and `.dev.vars` holds local test values only.
+- Keep personal board content (names, schedules, dates) out of the repository: it lives in the Durable Object, not in code or seed files.
 - Copy `workers/comments/wrangler.jsonc` to the ignored `wrangler.local.jsonc` for account-bound D1 configuration; keep the tracked file as a credential-free template.
 
 ## Conventions

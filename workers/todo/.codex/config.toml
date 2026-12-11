@@ -1,0 +1,6 @@
+# Codex 在这个文件夹里打开时读这份配置（第一次会问要不要信任这个项目，选信任）。
+# 钥匙不写在这里：看板 设置 →「给 AI 用（Codex）」→ 复制钥匙，然后在 ~/.zshrc 里加一行
+#   export TODO_KEY=tk_…
+[mcp_servers.todo]
+url = "https://todo.jackyhu.top/mcp"
+bearer_token_env_var = "TODO_KEY"

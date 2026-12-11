@@ -1,0 +1,15 @@
+{
+  "name": "couple-todo",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --local --ip 127.0.0.1 --port 8788",
+    "deploy": "wrangler deploy",
+    "setup": "node setup.mjs",
+    "import": "node import.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "4.110.0"
+  }
+}

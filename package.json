@@ -12,7 +12,11 @@
     "comments:dev": "cd workers/comments && wrangler dev --config wrangler.local.jsonc --local --ip 127.0.0.1 --var DISABLE_TURNSTILE:true --var ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174",
     "comments:deploy": "cd workers/comments && wrangler deploy --config wrangler.local.jsonc",
     "comments:migrate:local": "cd workers/comments && wrangler d1 migrations apply blog-comments --local --config wrangler.local.jsonc",
-    "comments:migrate:remote": "cd workers/comments && wrangler d1 migrations apply blog-comments --remote --config wrangler.local.jsonc"
+    "comments:migrate:remote": "cd workers/comments && wrangler d1 migrations apply blog-comments --remote --config wrangler.local.jsonc",
+    "todo:dev": "cd workers/todo && wrangler dev --local --ip 127.0.0.1 --port 8788",
+    "todo:deploy": "cd workers/todo && wrangler deploy",
+    "todo:import": "node workers/todo/import.mjs",
+    "todo:setup": "node workers/todo/setup.mjs"
   },
   "dependencies": {
     "react": "^19.2.4",

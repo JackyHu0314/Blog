@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "couple-todo",
+  "main": "worker/index.mjs",
+  "compatibility_date": "2026-06-04",
+  // Only the custom domain serves the board: no *.workers.dev address and no preview URLs that could be guessed
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "todo.jackyhu.top", "custom_domain": true }],
+  // The frontend (web/) goes through the Worker first, so the login applies to every page and script
+  "assets": {
+    "directory": "./web",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "BOARD", "class_name": "Board" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Board"] }],
+  "observability": { "enabled": true }
+  // Secrets (not in this file): PASSWORD_A, PASSWORD_B, SESSION_SECRET
+  //   npx wrangler secret put PASSWORD_A
+  // For local development put them in .dev.vars (ignored by git)
+}

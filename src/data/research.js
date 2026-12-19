@@ -1,14 +1,17 @@
 export const research = [
   {
     id: 6,
-    title: { zh: '世界模型发展综述', en: 'World Model Survey' },
+    title: { zh: '多人视频世界模型研究综述', en: 'A Survey of Multiplayer Video World Models' },
     abstract: {
-      zh: '几个玩家各自操作、每人一路第一人称画面的世界模型。按联合生成与分布式两条路线读 11 篇：训练流程、结构细节、评测口径和选微调底座',
-      en: 'World models where several players act at once and each sees a first-person view. Eleven papers read by route, joint versus distributed generation: training pipeline, architecture details, evaluation, and which one to fine-tune.',
+      zh: '一名玩家放下一块石头，另一名玩家稍后回到原地，还能看见它吗？本文对比 11 项工作，分析联合生成和分布式生成如何让不同视角保持一致，以及现有实验能验证到哪一步。',
+      en: 'If one player places a block, will another see it when they return? This survey examines 11 projects to compare how joint and distributed generation keep views consistent and what the experiments actually test.',
     },
     status: '进行中',
     tags: ['World Models', 'Multi-Agent', 'Video Diffusion', 'Survey'],
-    link: '/surveys/multiplayer-world-models/',
+    // Vite's dev server serves files in public/ by their exact paths.
+    link: import.meta.env.DEV
+      ? '/surveys/multiplayer-world-models/index.html'
+      : '/surveys/multiplayer-world-models/',
   },
   {
     id: 8,

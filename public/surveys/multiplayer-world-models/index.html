@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="世界模型发展综述：11 篇多人（多智能体）视频世界模型工作，按联合生成与分布式两条路线，介绍研究问题、训练流程、结构细节、评测、尚未解决的问题与微调底座的选择。">
+<meta name="description" content="多人视频世界模型如何让不同玩家看到同一场互动？本文比较 11 项工作的联合生成与分布式生成方法，分析跨视角一致性、长时记忆、推理成本及微调模型的选择。">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<title>世界模型发展综述</title>
+<title>多人视频世界模型研究综述</title>
 <meta name="theme-color" content="#faf9f5">
 <link rel="stylesheet" href="fonts.css">
 <script>(function(){var r=document.documentElement;var t=localStorage.getItem('survey-theme')==='dark'?'dark':'light';r.dataset.theme=t;if(t==='dark')r.classList.add('dark');})();</script>
 <style>
-/* VOICE   只发不讲的综述页：先全景，再统一口径，再按路线逐篇，最后对比和选底座
+/* 多人视频世界模型研究综述
    IDEA    沿用 Claude 阅读界面：暖白底、宋体标题、陶土色点缀，原文图表当证据
    COLOUR  #faf9f5 底，#141413 字，陶土 #d97757；两条路线各一色：联合生成蓝、分布式陶土
    TYPE    Noto Serif SC 标题 + 系统无衬线正文
@@ -119,7 +119,7 @@ footer{padding:30px 0 50px;color:var(--mute);font-size:14px}
 .rt{display:inline-flex;align-items:center}
 .en{font-family:Georgia,"Times New Roman",serif;font-style:italic;font-weight:400;color:var(--mute);font-size:.88em}
 .card p.en{margin:-2px 0 4px;font-size:14px}
-code.m{font-size:14px}
+code.m{font-size:14px;overflow-wrap:anywhere}
 @media(max-width:760px){.cards.three{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.cards,.cards.three{grid-template-columns:minmax(0,1fr)}.kv{grid-template-columns:minmax(0,1fr)}.kv dt{margin-top:6px}.rope{font-size:12px}}
 /* ===== survey additions ===== */
@@ -224,239 +224,235 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
 <body>
 <header><div class="wrap">
  <div class="ctl"><a href="/research">← Jacky’s Blog · 科研</a><span class="ctl-group" role="group" aria-label="亮暗"><button type="button" data-theme-set="light">亮</button><button type="button" data-theme-set="dark">暗</button></span></div>
- <h1>世界模型发展综述</h1>
- <p class="subtitle">多人（多智能体）视频世界模型 · 11 篇工作 · 联合生成与分布式生成两条路线</p>
- <p class="lead">本文按“玩家之间的信息在哪里交换”把 11 篇工作分成<b style="color:var(--joint)">联合生成</b>与<b style="color:var(--dist)">分布式生成</b>两条路线：目前跨视角一致性主要来自把他人位置投影进自己的画面，成本问题的答案是分布式，长时一致与统一评测仍是空白。</p>
- <p class="order">文献快照截至 2026-11-30。全文数字均取自原论文和官方代码，没有复现实验。11 篇各自建测试集、自行重训对比方法，跨论文的数字只用于看趋势，不用于排名；单篇内部的差距按第 3 节的方法与噪声比较。文中标注“（推断）”的内容来自跨论文分析或由数字、代码推出，尚未被原论文的控制实验直接验证。</p>
- <p class="order">全文先说明研究问题与目标，再给出文献全景（路线树、时间线、总表）以及各篇共用的训练流程与评测方法，然后按路线逐篇介绍。每篇按同一顺序展开：任务设定、训练流程、结构细节、评测指标、结果、分析与局限。之后汇总已尝试与尚未解决的问题，进行横向对比，并讨论微调底座的选择，最后是本文的局限与核心结论。Solaris、Gamma-World、WorldCast、Khora 四篇写到结构细节，MIRA、Agora-1 只介绍要点。</p>
+ <h1>多人视频世界模型研究综述</h1>
+ <p class="subtitle">联合生成、共享状态与跨视角一致性</p>
+
+ <p class="lead">在 Minecraft 里，两名玩家站在同一片空地上。甲转过身，乙在甲身后放了一块石头。半分钟后，甲转回来，会看见这块石头吗？</p>
+ <p class="lead">只看甲的操作记录，地上有没有石头都是合理的预测。把乙的操作也考虑进来，答案就确定了。<b>一个玩家的动作如何改变另一个玩家稍后看到的画面？</b>这是本文讨论多人视频世界模型的出发点。</p>
+ <p>本文比较 11 项工作，重点考察两种生成方式。<b style="color:var(--joint)">联合生成</b>让各视角在去噪时交换特征，<b style="color:var(--dist)">分布式生成</b>让各视角依据共享状态分别生成。沿着这两条思路，可以追踪一次操作如何传到另一个视角，以及当两名玩家都离开现场后，模型如何保留这次变化。</p>
+ <p class="order">文献截至 2026 年 11 月 30 日，涵盖 10 篇论文和 1 篇技术博客。本文未独立复现实验。文中区分了原文报告的结果、跨论文比较和有待验证的实验设想。</p>
+
 </div></header>
 
-<nav aria-label="章节"><div class="wrap"><a href="#problem">1 研究问题</a><a href="#map">2 文献全景</a><a href="#common">3 流程与评测</a><a href="#joint">4 联合生成</a><a href="#dist">5 分布式生成</a><a href="#open">6 未解决的问题</a><a href="#compare">7 横向对比</a><a href="#base">8 微调底座</a><a href="#limits">9 局限</a><a href="#conclusion">10 结论</a></div></nav>
+<nav aria-label="章节"><div class="wrap"><a href="#problem">1 研究问题</a><a href="#map">2 方法与脉络</a><a href="#common">3 流程与评测</a><a href="#joint">4 联合生成</a><a href="#dist">5 分布式生成</a><a href="#open">6 开放问题</a><a href="#compare">7 横向对比</a><a href="#base">8 模型选择</a><a href="#limits">9 局限</a><a href="#conclusion">10 结论</a></div></nav>
 
 <main>
 <section id="problem"><div class="wrap">
- <h2>1　研究问题与目标</h2>
- <p>研究的问题是：怎样让一个视频世界模型同时服务多名玩家。每名玩家输入自己的动作，看到自己的第一人称画面；所有画面必须属于同一个世界，一名玩家的行为要按正确的时间和位置出现在其他玩家的画面里。</p>
- <p>目标可以拆成五个可检验的要求：</p>
+ <h2>1　研究问题</h2>
+ <p>设有 N 名玩家，用 <i>X</i><sub>t</sub> 表示时刻 <i>t</i> 所有玩家的画面，<i>A</i><sub>t</sub> 表示他们在这一步的操作。若模型还可以读取地图或引擎提供的状态，将这些额外条件记作 <i>C</i><sub>t</sub>。模型对下一步画面的联合预测可以写为</p>
+ <div class="math"><div class="eq"><span><i>p</i><sub>θ</sub>(<i>X</i><sub>t+1</sub> ∣ <i>X</i><sub>≤t</sub>, <i>A</i><sub>≤t</sub>, <i>C</i><sub>t</sub>)</span></div></div>
+ <p>这里的 <i>X</i><sub>t+1</sub> 包含 N 个视角。同一块石头在甲的画面里可能位于左侧，在乙的画面里可能位于右侧，也可能被墙挡住。只要能用同一个三维场景解释这些差异，两个视角就是一致的。</p>
+ <p>从这个定义出发，可以把开头的例子拆成三个更具体的问题。</p>
  <dl class="kv">
-  <dt>跨视角一致</dt><dd>其他玩家出现在某名玩家画面中的位置、身份和动作都正确</dd>
-  <dt>长时一致</dt><dd>几十秒到几分钟后，各名玩家看到的世界仍然吻合</dd>
-  <dt>人数可扩展</dt><dd>增加玩家时每人的成本不明显上升，也不需要重新训练</dd>
-  <dt>实时可交互</dt><dd>每人约 20 FPS</dd>
-  <dt>统一评测</dt><dd>能用同一套数据和指标检验以上四点</dd>
+  <dt>空间对应</dt><dd>两人同时看向石头时，能否从各自的画面还原出同一个位置？</dd>
+  <dt>动作的影响</dt><dd>保持甲的动作不变，只改变乙是否放置石头，甲转身后的画面会随之改变吗？</dd>
+  <dt>状态的保留</dt><dd>当放置过程已经离开两人的视频上下文，模型还能区分石头留在原地和被挖走这两种情况吗？</dd>
  </dl>
- <p>现有 11 篇工作各自解决了其中一部分，<a href="#open">第 6 节</a>逐项列出哪些已经有人尝试、哪些仍未解决。</p>
+ <h3>现有实验回答了哪些问题？</h3>
+ <p><b>位置的表示方式会影响渲染结果。</b>在 <a href="#worldcast">WorldCast</a> 的消融实验中，将其他玩家的状态投影到当前相机的视野内，可见玩家的渲染率为 0.763。改成用一组状态 token 表示玩家坐标，渲染率降至 0.093。这组实验说明了空间编码的重要性。至于玩家的位置本身能否预测准确，还要单独评测。</p>
+ <p><b>增加玩家时，计算开销和画面质量要分开看。</b><a href="#khora">Khora</a> 为每名玩家分配一张 GPU，80 人同时在线时，每人的端到端帧率为 19.5 FPS。画质实验最多覆盖 8 个视角。仅凭前一项结果，还无法判断第 80 名玩家加入时，其他人能否看到他的动作。</p>
+ <p><b>场景重建与交互记忆需要不同的测试。</b><a href="#solaris">Solaris</a> 测试了一人搭建、另一人旁观的情形。<a href="#worldcast">WorldCast</a> 报告了 30 秒后共享记忆对画面重建的帮助。开头的例子把这两个条件放到了一起，要求模型保留另一名玩家在自己视野之外造成的变化。<a href="#open">第 6 节</a>给出一种检验方法。</p>
+ <p class="small">本文以动作驱动的多人视频生成为主。MetaWorld 使用预先给定的轨迹，MultiWorld 还涉及第三人称游戏和机械臂，MASS 则在网格游戏中直接预测状态。纳入这些工作，是为了比较不同的状态表示和评测方法。</p>
+
 </div></section>
 
 <section id="map"><div class="wrap">
- <h2>2　文献全景</h2>
- <p>路线的划分只依据一个问题：<b>玩家之间的信息在哪里交换</b>。信息在网络内部、每一层的注意力里交换的，属于联合生成；信息在网络外部、通过一份共享状态交换的，属于分布式生成。前者用一次前向画出所有玩家，后者为每个玩家单独运行一路生成。</p>
+ <h2>2　方法与脉络</h2>
+ <p>本文按视角之间交换信息的时机划分方法。在同一轮去噪中，一个视角如果能直接或经由共享 token 读取另一个视角的中间特征，就属于联合生成。如果各视角拿到条件后独立生成，到下一次同步才交换新信息，就属于分布式生成。</p>
 
  <div class="rtree">
   <div class="rt-col j">
-   <h4>联合生成<small>一次前向生成所有玩家的画面</small></h4>
+   <h4>联合生成<small>不同视角在去噪过程中交换特征</small></h4>
    <div class="rt-row"><b>序列拼接 · 全注意力</b><span>Solaris · WorldWeaver（+ 共享寄存器）</span></div>
    <div class="rt-row"><b>网格拼接</b><span>MIRA</span></div>
    <div class="rt-row"><b>hub 中转</b><span>Gamma-World</span></div>
    <div class="rt-row"><b>逐帧跨分支 + 共享点云</b><span>MetaWorld</span></div>
   </div>
   <div class="rt-col d">
-   <h4>分布式生成<small>每个玩家一路生成，只交换状态</small></h4>
+   <h4>分布式生成<small>各视角读取共享状态后独立生成</small></h4>
    <div class="rt-row"><b>中心 · 隐状态快照</b><span>MultiWorld</span></div>
    <div class="rt-row"><b>中心 · 地图 + 位姿</b><span>MultiGen · Khora</span></div>
    <div class="rt-row"><b>中心 · 游戏状态</b><span>MASS · Agora-1</span></div>
    <div class="rt-row"><b>去中心化 · 点对点</b><span>WorldCast</span></div>
   </div>
  </div>
- <p class="small">MetaWorld 的输入端也有一份共享点云，但它的两路在每一层注意力里互相交换信息，因此归入联合生成。MultiWorld 的全局状态是学习得到的 token，而不是显式地图；但它的每个视角单独前向、块内互不可见，因此归入分布式生成。</p>
+ <p class="small">这个划分与 GPU 的数量无关。MetaWorld 共享点云，同时也在去噪时交换特征，因此归入联合生成。MultiWorld 的状态由神经网络编码，各视角在生成同一个视频块时互不读取对方的特征，因此归入分布式生成。</p>
 
- <h3>演进脉络</h3>
- <div class="note">八个月里，保证跨玩家一致性的机制从<b>网络内部的注意力</b>转移到<b>网络外部的显式状态</b>，又从<b>中心服务器</b>转移到<b>每个客户端自行估计、自行广播</b>。每一步都用更多的外部信息换取可扩展性，代价是越来越依赖特权信息，而且状态由模型自行推进时会漂移。到 WorldCast 为止，“以较低成本扩展到很多玩家”已经实现，“很多玩家在较长时间内看到同一个世界”仍未解决。</div>
+ <h3>从双人交互到多视角同步</h3>
+ <p>2026 年春季，两种思路就已并行出现。Solaris 尝试仅凭同步视频和操作学习双人互动，MultiGen 则把地图和玩家位姿保存在生成器之外。此后的工作沿着两个方向展开。一方面，如何降低视角之间交换信息的开销？另一方面，哪些信息值得在玩家离开视野后继续保留？</p>
  <ol class="tl">
-  <li class="j"><span class="d8">2026-02</span><b>Solaris</b>首次为多人 Minecraft 建立数据引擎、双人数据、VLM 评测和全阶段权重<br><span class="small">遗留问题：成本随人数平方增长，人数固定为 2，记忆只有 1.2 秒，没有报告速度</span></li>
-  <li class="d"><span class="d8">2026-03</span><b>MultiGen</b>把状态外置为“地图 + 位姿”，成本随人数线性增长，场景布局不会被遗忘<br><span class="small">遗留问题：需要引擎提供地图和位姿，只适用于 Doom 这类 2.5D 场景，多人设置只在 1 张地图上评测</span></li>
-  <li class="d"><span class="d8">2026-04</span><b>MultiWorld</b>不需要地图也能让各视角分别生成，以 VGGT 快照作为共享状态<br><span class="small">遗留问题：块内各视角之间不交换信息，机器人任务上的几何误差约为联合生成的 1.9 倍，不能实时运行</span></li>
-  <li class="d"><span class="d8">2026-05</span><b>Agora-1</b>首次把“共享状态 + 每人一路 DiT”做成可试玩的产品<br><span class="small">遗留问题：没有任何定量评测，模拟与渲染实际上是耦合的</span></li>
-  <li class="j"><span class="d8">2026-05</span><b>Gamma-World</b>在联合路线中去掉可学习的玩家 ID 表，推理成本降为随人数线性增长<br><span class="small">遗留问题：训练老师的成本仍随人数平方增长，人数上限只从 2 提高到 4，4 人结果没有定量数字</span></li>
-  <li class="j"><span class="d8">2026-06</span><b>MetaWorld</b>面向真实场景，从单视角视频构造双人训练数据<br><span class="small">遗留问题：一致性的 92% 来自共享点云；模型是离线运行的 14B 模型，不可交互</span></li>
-  <li class="j"><span class="d8">2026-07</span><b>MIRA</b>联合路线在人数与速度上的代表工作：四名玩家、单卡 20 fps、近万小时数据<br><span class="small">遗留问题：没有一致性指标，人数固定为 4，官方未发布权重</span></li>
-  <li class="j"><span class="d8">2026-07</span><b>WorldWeaver</b>用共享寄存器把信息带到窗口之外，不加监督也有效<br><span class="small">遗留问题：仍是 2 人、成本随人数平方增长；相对官方 Solaris 的增益明显变小；代码未发布</span></li>
-  <li class="d"><span class="d8">2026-08</span><b>MASS</b>一致性完全由结构保证，状态层扩展到 1,024 个实体<br><span class="small">遗留问题：不是视频模型，状态 schema 需要手工编写，几百 tick 内即偏离真值</span></li>
-  <li class="d"><span class="d8">2026-08</span><b>Khora</b>把中心化的显式状态用到 3D 第一人称场景，一人一卡，速度测到 80 人<br><span class="small">遗留问题：状态推进没有评测（评测时提供了真实位姿），场景几何固定</span></li>
-  <li class="d"><span class="d8">2026-10</span><b>WorldCast</b>去掉中心服务器和推理时的地图输入，每张卡的成本不随人数变化<br><span class="small">遗留问题：自行估计的位置会漂移，闭环运行 30 秒后各客户端之间已不一致，没有与同路线方法比较</span></li>
+  <li class="j"><span class="d8">2026-02</span><b><a href="#solaris">Solaris</a></b>开放了 Minecraft 双人录像、采集引擎和评测任务。研究者可以分别检查移动、搭建和转身后的场景变化。</li>
+  <li class="d"><span class="d8">2026-03</span><b><a href="#multigen">MultiGen</a></b>让多个 Doom 客户端共用地图和位姿。这使得只用单视角数据训练的模型也能生成双人对局。</li>
+  <li class="d"><span class="d8">2026-04</span><b><a href="#multiworld">MultiWorld</a></b>用 VGGT 汇总各视角的当前画面。每个视角据此独立生成接下来的 81 帧，省去了显式地图。</li>
+  <li class="d"><span class="d8">2026-05</span><b><a href="#agora">Agora-1</a></b>在 GoldenEye 四人对战中展示了共享模拟与逐视角渲染的分工。技术博客没有给出定量评测。</li>
+  <li class="j"><span class="d8">2026-05</span><b><a href="#gamma">Gamma-World</a></b>用少量共享 token 在玩家之间传递信息。双人训练的模型可生成四人画面，四人结果以示例为主。</li>
+  <li class="j"><span class="d8">2026-06</span><b><a href="#metaworld">MetaWorld</a></b>把拍摄者和被拍摄者的轨迹都纳入三维场景，从单目视频中构造多视角生成所需的条件。</li>
+  <li class="j"><span class="d8">2026-07</span><b><a href="#mira">MIRA</a></b>将 Rocket League 的四个视角压缩后拼在一起，在单张 B200 上实现四视角同时以 20 FPS 生成。</li>
+  <li class="j"><span class="d8">2026-07</span><b><a href="#worldweaver">WorldWeaver</a></b>在 Solaris 的滑动窗口之外保留一组共享寄存器，尝试让先前的事件继续影响后续画面。</li>
+  <li class="d"><span class="d8">2026-08</span><b><a href="#mass">MASS</a></b>先预测网格游戏中所有实体的状态，再分别渲染画面。这样可以在渲染前检查游戏逻辑是否正确。</li>
+  <li class="d"><span class="d8">2026-08</span><b><a href="#khora">Khora</a></b>用三维网格保存场景，用实体表记录玩家。服务器更新一次状态，各客户端按自己的视角读取。</li>
+  <li class="d"><span class="d8">2026-10</span><b><a href="#worldcast">WorldCast</a></b>让每个客户端估计并发布自身位置，同时允许其他客户端检索自己过去生成的画面。</li>
  </ol>
 
- <h3>总表</h3>
+ <h3>任务设置与公开资源</h3>
  <div class="tw"><table class="stack wide">
-  <thead><tr><th>论文</th><th>路线</th><th><span class="nw">人数</span><span class="nw">（训练 → 评测）</span></th><th>环境</th><th>底座</th><th>速度</th><th>开源</th></tr></thead>
+  <thead><tr><th>工作</th><th>路线</th><th><span class="nw">人数</span><span class="nw">（训练 → 评测）</span></th><th>环境</th><th>底座</th><th>速度</th><th>开源</th></tr></thead>
   <tbody>
-   <tr><th><a href="#solaris"><span class="nw">Solaris</span></a></th><td><span class="chip j">联合</span> <span class="nw">序列拼接</span></td><td>2 → 2</td><td><span class="nw">Minecraft，</span><span class="nw">bot</span></td><td><span class="nw">Matrix-Game 2.0</span></td><td><span class="nw">未报告；</span>GPU 推理每卡需 ≥ 48 GB</td><td><span class="nw">代码、</span><span class="nw">各阶段权重、</span><span class="nw">数据、</span><span class="nw">评测</span><span class="nw">（JAX，</span><span class="nw">训练只支持 TPU）</span></td></tr>
-   <tr><th><a href="#gamma"><span class="nw">Gamma-World</span></a></th><td><span class="chip j">联合</span> hub</td><td><span class="nw">2 → 2</span><span class="nw">（4 人只有定性）</span></td><td><span class="nw">Minecraft，</span><span class="nw">bot</span></td><td>Cosmos-Predict2.5-2B</td><td><span class="nw">宣称 24 FPS，</span><span class="nw">未说明硬件</span></td><td><span class="nw">代码、</span><span class="nw">权重</span><span class="nw">（PyTorch）</span>；<span class="nw">无数据</span></td></tr>
+   <tr><th><a href="#solaris"><span class="nw">Solaris</span></a></th><td><span class="chip j">联合</span> <span class="nw">序列拼接</span></td><td>2 → 2</td><td><span class="nw">Minecraft，</span><span class="nw">bot</span></td><td><span class="nw">Matrix-Game 2.0</span></td><td><span class="nw">未报告。</span>GPU 推理每卡需 ≥ 48 GB</td><td><span class="nw">代码、</span><span class="nw">各阶段权重、</span><span class="nw">数据、</span><span class="nw">评测</span><span class="nw">（JAX，</span><span class="nw">训练只支持 TPU）</span></td></tr>
+   <tr><th><a href="#gamma"><span class="nw">Gamma-World</span></a></th><td><span class="chip j">联合</span> hub</td><td><span class="nw">2 → 2</span><span class="nw">（4 人仅展示样例）</span></td><td><span class="nw">Minecraft，</span><span class="nw">bot</span></td><td>Cosmos-Predict2.5-2B</td><td><span class="nw">报告 24 FPS，</span><span class="nw">未说明硬件</span></td><td><span class="nw">代码、</span><span class="nw">权重</span><span class="nw">（PyTorch）</span>。<span class="nw">无数据</span></td></tr>
    <tr><th><a href="#metaworld"><span class="nw">MetaWorld</span></a></th><td><span class="chip j">联合</span> <span class="nw">逐帧跨分支</span></td><td>2 → 2</td><td><span class="nw">真实场景</span></td><td><span class="nw">Phantom-Wan2.1 14B</span></td><td><span class="nw">不实时</span><span class="nw">（40 步 + CFG）</span></td><td><span class="nw">只有单人阶段代码</span></td></tr>
-   <tr><th><a href="#mira">MIRA</a></th><td><span class="chip j">联合</span> <span class="nw">网格拼接</span></td><td>4 → 4</td><td><span class="nw">Rocket League，</span><span class="nw">bot</span></td><td><span class="nw">从零训练的 5B</span></td><td>单张 B200 四视角 20 fps</td><td><span class="nw">代码、</span><span class="nw">约 1/5 数据；</span><span class="nw">官方无权重</span></td></tr>
+   <tr><th><a href="#mira">MIRA</a></th><td><span class="chip j">联合</span> <span class="nw">网格拼接</span></td><td>4 → 4</td><td><span class="nw">Rocket League，</span><span class="nw">bot</span></td><td><span class="nw">从零训练的 5B</span></td><td>单张 B200 四视角 20 fps</td><td><span class="nw">代码、</span><span class="nw">约 1/5 数据。</span><span class="nw">官方无权重</span></td></tr>
    <tr><th><a href="#worldweaver"><span class="nw">WorldWeaver</span></a></th><td><span class="chip j">联合</span> <span class="nw">拼接 + 寄存器</span></td><td>2 → 2</td><td><span class="nw">Minecraft，</span><span class="nw">bot</span></td><td><span class="nw">Solaris 权重</span></td><td>未报告</td><td>无</td></tr>
    <tr><th><a href="#multigen"><span class="nw">MultiGen</span></a></th><td><span class="chip d">分布</span> <span class="nw">地图 + 位姿</span></td><td><span class="nw">单视角 → 2</span></td><td><span class="nw">Doom，</span><span class="nw">bot</span></td><td><span class="nw">GameNGen 式 UNet</span></td><td><span class="nw">每人一张 A100，</span><span class="nw">约 20 FPS</span></td><td>无</td></tr>
-   <tr><th><a href="#multiworld"><span class="nw">MultiWorld</span></a></th><td><span class="chip d">分布</span> <span class="nw">隐状态快照</span></td><td><span class="nw">2 → 2；</span><span class="nw">机器人 2–4</span></td><td><span class="nw">It Takes Two</span><span class="nw">（真人）</span>、<span class="nw">RoboFactory</span></td><td><span class="nw">Wan2.2-TI2V-5B</span></td><td><span class="nw">不实时</span><span class="nw">（50 步，块内双向）</span></td><td><span class="nw">代码、</span><span class="nw">权重、</span><span class="nw">部分数据</span></td></tr>
-   <tr><th><a href="#agora"><span class="nw">Agora-1</span></a></th><td><span class="chip d">分布</span> <span class="nw">游戏状态</span></td><td><span class="nw">未说明 → 4</span><span class="nw">（无评测）</span></td><td><span class="nw">GoldenEye</span></td><td><span class="nw">DiT，</span><span class="nw">细节未说明</span></td><td><span class="nw">宣称实时</span></td><td>无</td></tr>
+   <tr><th><a href="#multiworld"><span class="nw">MultiWorld</span></a></th><td><span class="chip d">分布</span> <span class="nw">隐状态快照</span></td><td><span class="nw">游戏 2 → 2，</span><span class="nw">机器人 2–4</span></td><td><span class="nw">It Takes Two</span><span class="nw">（真人）</span>、<span class="nw">RoboFactory</span></td><td><span class="nw">Wan2.2-TI2V-5B</span></td><td><span class="nw">不实时</span><span class="nw">（50 步，块内双向）</span></td><td><span class="nw">代码、</span><span class="nw">权重、</span><span class="nw">部分数据</span></td></tr>
+   <tr><th><a href="#agora"><span class="nw">Agora-1</span></a></th><td><span class="chip d">分布</span> <span class="nw">游戏状态</span></td><td><span class="nw">未说明 → 4</span><span class="nw">（无评测）</span></td><td><span class="nw">GoldenEye</span></td><td><span class="nw">DiT，</span><span class="nw">细节未说明</span></td><td><span class="nw">实时演示</span></td><td>无</td></tr>
    <tr><th><a href="#mass">MASS</a></th><td><span class="chip d">分布</span> <span class="nw">符号状态</span></td><td><span class="nw">2/4/8 → 2</span><span class="nw">（画面）</span></td><td><span class="nw">2D 网格小游戏</span></td><td>从零训练的 5.66M + U-Net</td><td><span class="nw">不实时</span>（双人逻辑 45.6 ms，<span class="nw">渲染 190 ms）</span></td><td>无</td></tr>
-   <tr><th><a href="#khora">Khora</a></th><td><span class="chip d">分布</span> <span class="nw">地图 + 位姿</span></td><td><span class="nw">2–4 视角 → 8</span></td><td><span class="nw">CS:GO，</span><span class="nw">Dust2</span></td><td><span class="nw">Wan-VAE + DiT</span><span class="nw">（细节未说明）</span></td><td><span class="nw">一人一卡；</span>端到端 8 人 29.9 FPS</td><td>无</td></tr>
-   <tr><th><a href="#worldcast"><span class="nw">WorldCast</span></a></th><td><span class="chip d">分布</span> <span class="nw">去中心化</span></td><td><span class="nw">1 → 2–16</span></td><td><span class="nw">CS2，</span><span class="nw">职业比赛回放</span></td><td><span class="nw">Wan2.2-TI2V-5B</span></td><td><span class="nw">每人一张 H200，</span><span class="nw">23.4 → 18.7 FPS</span></td><td><span class="nw">代码、</span><span class="nw">权重、</span><span class="nw">数据、</span><span class="nw">评测</span><span class="nw">（PyTorch）</span></td></tr>
+   <tr><th><a href="#khora">Khora</a></th><td><span class="chip d">分布</span> <span class="nw">地图 + 位姿</span></td><td><span class="nw">2–4 视角 → 8</span></td><td><span class="nw">CS:GO，</span><span class="nw">Dust2</span></td><td><span class="nw">Wan-VAE + DiT</span><span class="nw">（细节未说明）</span></td><td><span class="nw">一人一卡，</span>端到端 8 人 29.9 FPS</td><td>无</td></tr>
+   <tr><th><a href="#worldcast"><span class="nw">WorldCast</span></a></th><td><span class="chip d">分布</span> <span class="nw">去中心化</span></td><td><span class="nw">单视角训练，2–16 人测速</span></td><td><span class="nw">CS2，</span><span class="nw">职业比赛回放</span></td><td><span class="nw">Wan2.2-TI2V-5B</span></td><td><span class="nw">每人一张 H200，</span><span class="nw">23.4 → 18.7 FPS</span></td><td><span class="nw">代码、</span><span class="nw">权重、</span><span class="nw">数据、</span><span class="nw">评测</span><span class="nw">（PyTorch）</span></td></tr>
   </tbody>
  </table></div>
- <p class="small">“人数”只统计有定量结果的设置，只有定性图的单独注明。“速度”为论文自报数字，硬件和测量口径各不相同。</p>
+ <p class="small">人数栏注明训练和测试的规模。仅有演示或测速结果的设置单独标出。帧率沿用各文的报告值，硬件、分辨率和是否计入同步等待均有差异。</p>
 </div></section>
 
 <section id="common"><div class="wrap">
- <h2>3　共同的训练流程与评测方法</h2>
- <p class="one">多数工作沿用同一条训练主线：在预训练视频 DiT（在冻结 VAE 的 latent 上做流匹配）上接入多人同步数据，加入首帧、动作和玩家身份条件，先训练多人<b>双向老师</b>，再改成<b>块因果学生</b>，最后用 <b>Self Forcing + DMD</b> 把采样压到 4 步；推理时依靠<b>滚动 KV 缓存</b>流式生成。</p>
- <p>完整走完这条主线的只有 Solaris、Gamma-World、WorldWeaver、WorldCast 四篇。MetaWorld 和 MultiWorld 停在双向老师阶段；MIRA 从一开始就训练因果模型；MultiGen 是逐帧生成的 UNet；Khora 和 Agora-1 没有交代训练配方；MASS 不是视频模型。下文先完整介绍这七个阶段，之后各篇只说明它与这条主线不同的地方。</p>
+ <h2>3　训练流程与评测方法</h2>
+ <p class="one">录制好的对局可以从头看到尾，在线游戏却要等玩家做出下一步操作。把视频生成模型用于交互，首先要改变模型在预测每一帧时能看到的信息。</p>
+ <h3>从整段视频训练到逐块生成</h3>
+ <p>Solaris、Gamma-World、WorldWeaver 和 WorldCast 都采用了双向教师模型、因果学生模型和少步蒸馏。这三步分别解决训练、流式生成和推理速度的问题。以 Solaris 为例，可以沿着一段双人录像来看它们之间的关系。</p>
+ <p><b>数据与条件。</b>先把两名玩家的录像按时间对齐，给每一帧配上对应的按键和视角变化。视频经变分自编码器（VAE）压缩为潜表示（latent），再分成扩散 Transformer（DiT）处理的 token。Solaris 每个潜帧有 880 个 token，两名玩家合在一起有 1,760 个。两人即使站在同一地点，按下前进键的也可能只有一人，因此每组 token 还要能标识玩家身份。</p>
+ <p><b>双向训练。</b>教师模型可以在整段视频内计算注意力。这样，甲转身前后的画面都能参与去噪。训练时整段动作已知，部署时玩家的下一步操作却还没有发生。要实时生成，就得限制模型对未来信息的访问。</p>
+ <p><b>块间自回归，块内并行去噪。</b>学生模型把时间轴切成若干块。当前块能读取历史块，块内的 token 仍可双向交互。推理时模型缓存历史的键和值（KV），窗口滑动时移除最旧的一块。缓存长度决定了模型可以直接查阅多长的历史，更早的信息还可能通过后续画面、寄存器或外部记忆保留下来。</p>
+ <p><b>少步蒸馏。</b>训练时若总以真实录像为历史，模型很少见到自己生成的偏差。Self Forcing 让学生接着自己生成的画面往下预测。分布匹配蒸馏（DMD）利用教师模型与在线训练的分数估计器之间的差异更新学生，将采样压缩到 4 步。生成一块视频还要写入缓存，因此去噪步数和前向计算次数要分别统计。</p>
+ <p>这套流程并非所有任务都需要。MetaWorld 和 MultiWorld 一次生成整个视频块。MIRA 直接训练因果模型，再做渐进式自蒸馏。MultiGen 逐帧生成，MASS 则把预测游戏状态和渲染画面分开训练。</p>
+ <h3>单人预训练能带来多少帮助？</h3>
+ <p>Solaris 先用单人录像预训练，再用双人数据学习交互。去掉单人阶段后，Grounding 测试中通过的片段从约 20 段降到 9 段，共 32 段。MIRA 在多人训练预算达到 320 万个视角样本时，两种初始化的 gFID 已较接近（9.9 和 9.4）。前者考察转身后能否找到对方，后者考察画面分布。要判断增加多人数据能否替代单人预训练，还得在同一任务上同时改变这两个变量。</p>
 
- <h3>七个阶段</h3>
- <div class="cards">
-  <div class="card"><h4>①　底座</h4><p>从一个预训练视频扩散模型出发，冻结 VAE，只训练 DiT。视频先压缩成 latent，再切块成 token：Wan2.1 系在空间上压缩 8 倍、时间上压缩 4 倍，Solaris 每人每帧 880 个 token；Wan2.2 在空间上压缩 16 倍，WorldCast 每帧 252 个 token。</p><p class="pro"><span class="k">优点</span>多人数据很少，画质和运动规律可以依靠底座的先验。</p><p class="con"><span class="k">缺点</span>底座之间的差异常常压过设计差异：Gamma-World 相对 Solaris 的 FVD 差距中，两处新设计只解释了 23%。</p></div>
-  <div class="card"><h4>②　数据</h4><p>同一局中 P 个玩家的第一人称录像按时间对齐，每人每帧对应一组动作。数据来源有三类：脚本 bot（Solaris）、bot 自对弈（MIRA）和真人对局（MultiWorld、WorldCast）。分布式路线还需要额外录制玩家位置、地图几何等特权信号。</p><p class="pro"><span class="k">优点</span>bot 数据便宜、可控，可以按剧本设计评测。</p><p class="con"><span class="k">缺点</span>bot 数据的分布较窄；多人数据远少于单人数据（Solaris 中相差约 32 倍）。</p></div>
-  <div class="card"><h4>③　条件注入</h4><p>条件通常包括首帧（通道拼接，或替换第 0 帧）、动作（每人的动作进入自己的 token，或向所有人广播）、身份（ID 表、RoPE 或固定槽位）和共享状态（分布式路线中为按相机投影的条件图）。新增分支的末层一般零初始化。</p><p class="pro"><span class="k">优点</span>零初始化不会破坏底座的能力：MetaWorld 去掉零初始化后，CVC 下降 22.9%。</p><p class="con"><span class="k">缺点</span>注入位置影响很大：WorldCast 把状态场从第 2 个块挪到第 23 个块后，对手渲染率从 0.763 降到 0.549。</p></div>
-  <div class="card"><h4>④　双向老师</h4><p>所有玩家、所有帧放进一条序列做全双向注意力，整条序列共用一个噪声等级，网络回归速度 ε − x<sub>0</sub>。</p><p class="pro"><span class="k">优点</span>最容易训练，质量上限最高；之后作为 DMD 的老师。</p><p class="con"><span class="k">缺点</span>不能流式生成；老师和学生的结构常常不一致（Gamma-World 的老师用密集注意力、学生用 hub）；训练成本仍随人数平方增长。</p></div>
-  <div class="card"><h4>⑤　因果学生</h4><p>模型改成块因果：块内双向、块间因果，并加滑动窗口；训练时使用扩散强制（Diffusion Forcing），每人每帧独立采样噪声等级。</p><p class="pro"><span class="k">优点</span>可以流式生成；独立噪声缓解了暴露偏差，即训练时看到真实历史、推理时却以自己的输出作为历史。</p><p class="con"><span class="k">缺点</span>学生从哪里初始化目前没有共识：Solaris 尝试的两种 CausVid 式起点都训练崩溃，Gamma-World 则直接从底座单独训练学生。</p></div>
-  <div class="card"><h4>⑥　蒸馏</h4><p>学生从真实首帧开始自己滚动生成，并在自己生成的历史上计算 DMD 损失：冻结的老师给出真实分布的分数，在线训练的 critic 给出生成分布的分数，梯度为两者之差。采样被压到 4 步。</p><p class="pro"><span class="k">优点</span>每个 latent 帧只需要 5 次前向（4 次去噪加 1 次写缓存）。</p><p class="con"><span class="k">缺点</span>这一阶段训练很短也很脆弱：生成器只更新 120–240 次，WorldWeaver 把它拉长到 3000 步后训练崩溃；老师不具备的能力，学生也学不到。</p></div>
-  <div class="card"><h4>⑦　推理与记忆</h4><p>每层缓存窗口内历史帧的 K 和 V，新帧只计算 query，窗口满后移除最旧的帧；写缓存时，用干净或轻度加噪的输出再做一次前向。</p><p class="pro"><span class="k">优点</span>显存和单步成本不随生成时长增长。</p><p class="con"><span class="k">缺点</span>窗口长度就是记忆的上限，Solaris 为 1.2 秒；窗口以外的信息需要额外载体（寄存器、记忆库、地图）。</p></div>
-  <div class="card"><h4>⓪　单人热启动</h4><p>先在大量单人数据上训练，再接入多人数据。Solaris、MIRA、WorldCast 和 MetaWorld 都采用这种做法。</p><p class="pro"><span class="k">优点</span>Solaris 去掉单人阶段后，Grounding 类通过的片段从 20 段降到 9 段（共 32 段）。</p><p class="con"><span class="k">缺点</span>多人训练预算增大后，收益随之消失：MIRA 在 3.2M 视角的预算下，两者只差 9.9 对 9.4。</p></div>
- </div>
-
- <h3>各篇在每个阶段的做法</h3>
+ <h3>各模型的训练设置</h3>
  <div class="tw"><table class="stack wide">
-  <thead><tr><th>论文</th><th>底座</th><th><span class="nw">双向老师</span></th><th><span class="nw">因果学生</span></th><th>蒸馏</th></tr></thead>
+  <thead><tr><th>工作</th><th>底座</th><th><span class="nw">双向教师</span></th><th><span class="nw">因果学生</span></th><th>蒸馏</th></tr></thead>
   <tbody>
    <tr><th><span class="nw">Solaris</span></th><td><span class="nw">Matrix-Game 2.0</span><span class="nw">（约 1.8B）</span></td><td><span class="nw">单人 12 万步，</span><span class="nw">多人 12 万步</span></td><td><span class="nw">块因果，</span><span class="nw">6 帧滑动窗口，</span><span class="nw">6 万步</span></td><td>检查点式 Self Forcing + DMD，<span class="nw">生成器更新 240 次</span></td></tr>
    <tr><th><span class="nw">Gamma-World</span></th><td>Cosmos-Predict2.5-2B</td><td><span class="nw">密集注意力，</span><span class="nw">1.6 万步</span></td><td><span class="nw">从底座单独训练，</span><span class="nw">使用 hub 掩码，</span><span class="nw">1.5 万步</span></td><td>Self Forcing + DMD，<span class="nw">4 步</span></td></tr>
-   <tr><th><span class="nw">MetaWorld</span></th><td><span class="nw">Phantom-Wan2.1 14B</span></td><td><span class="nw">最终模型即双向模型</span></td><td>无</td><td><span class="nw">无；</span><span class="nw">采样 40 步 + CFG</span></td></tr>
-   <tr><th>MIRA</th><td><span class="nw">无，</span><span class="nw">5B 模型从零训练</span></td><td>无</td><td><span class="nw">从零用扩散强制训练，</span><span class="nw">单人 3 万步、</span><span class="nw">多人 10 万步</span></td><td><span class="nw">无老师的自蒸馏</span><span class="nw">（PSD）</span></td></tr>
+   <tr><th><span class="nw">MetaWorld</span></th><td><span class="nw">Phantom-Wan2.1 14B</span></td><td><span class="nw">最终模型即双向模型</span></td><td>无</td><td><span class="nw">未蒸馏，</span><span class="nw">采样 40 步 + CFG</span></td></tr>
+   <tr><th>MIRA</th><td><span class="nw">无，</span><span class="nw">5B 模型从零训练</span></td><td>无</td><td><span class="nw">从零用扩散强制训练，</span><span class="nw">单人 3 万步、</span><span class="nw">多人 10 万步</span></td><td><span class="nw">渐进式自蒸馏</span><span class="nw">（PSD）</span></td></tr>
    <tr><th><span class="nw">WorldWeaver</span></th><td><span class="nw">Solaris 权重</span></td><td><span class="nw">12 万步</span></td><td><span class="nw">扩散强制 + 寄存器，</span><span class="nw">8 万步</span></td><td>Self Forcing + DMD，<span class="nw">3–4 千步，</span>后半程只训练寄存器分支</td></tr>
    <tr><th><span class="nw">MultiGen</span></th><td><span class="nw">GameNGen 式 UNet</span></td><td>无</td><td><span class="nw">逐帧自回归，</span><span class="nw">上下文加噪</span></td><td>无</td></tr>
-   <tr><th><span class="nw">MultiWorld</span></th><td><span class="nw">Wan2.2-TI2V-5B</span></td><td><span class="nw">单阶段训练 4 万步，</span><span class="nw">即最终模型</span></td><td>无（代码中的因果损失没有接入训练）</td><td><span class="nw">无；</span><span class="nw">采样 50 步</span></td></tr>
-   <tr><th>Khora</th><td><span class="nw">Wan-VAE + DiT</span><span class="nw">（论文未写明）</span></td><td>无</td><td>由 3 个 latent 预测 1 个，<span class="nw">训练方式未写明</span></td><td><span class="nw">未写明；</span><span class="nw">推理 5 步</span></td></tr>
+   <tr><th><span class="nw">MultiWorld</span></th><td><span class="nw">Wan2.2-TI2V-5B</span></td><td><span class="nw">单阶段训练 4 万步，</span><span class="nw">即最终模型</span></td><td>无（代码中的因果损失没有接入训练）</td><td><span class="nw">未蒸馏，</span><span class="nw">采样 50 步</span></td></tr>
+   <tr><th>Khora</th><td><span class="nw">Wan-VAE + DiT</span><span class="nw">（论文未写明）</span></td><td>无</td><td>由 3 个 latent 预测 1 个，<span class="nw">训练方式未写明</span></td><td><span class="nw">未写明，</span><span class="nw">推理 5 步</span></td></tr>
    <tr><th><span class="nw">WorldCast</span></th><td><span class="nw">Wan2.2-TI2V-5B</span><span class="nw">（5.1B）</span></td><td>单人 → 加状态场 → 加记忆</td><td>teacher forcing + 轻度加噪的上下文，<span class="nw">5000 步</span></td><td><span class="nw">DMD，</span><span class="nw">600 步</span>（生成器更新 120 次）</td></tr>
    <tr><th>MASS</th><td><span class="nw">无，</span><span class="nw">5.66M 参数从零训练</span></td><td>无</td><td>单步 teacher forcing，<span class="nw">交叉熵损失</span></td><td>无</td></tr>
    <tr><th><span class="nw">Agora-1</span></th><td colspan="4"><span class="nw">博客未说明</span></td></tr>
   </tbody>
  </table></div>
- <p class="small">跨玩家信息在哪里交换，是两条路线的根本分界：联合生成在每一层注意力中交换；分布式生成在模型外按固定节拍交换（MASS 每 tick、MultiGen 每帧、Khora 每 4 帧、WorldCast 每秒、MultiWorld 每 81 帧）。</p>
+ <p class="small">训练中的视频块与玩家之间的同步周期也要分开看。MultiGen 每帧更新位姿，Khora 每 4 帧更新一次共享状态，WorldCast 每秒交换一次消息，MultiWorld 则在每个 81 帧的视频块开始时汇总各视角的观测。</p>
 
- <h3>共用的部件与概念</h3>
+ <h3>几个容易混淆的概念</h3>
  <div class="cards three">
-  <div class="card"><h4>3D RoPE</h4><p>位置被编码为 q、k 的旋转角，注意力因此只依赖相对位置。Wan 系把 128 维注意力头切成时间 44、高 42、宽 42 三段；Gamma-World 再从时间段中分出玩家维度。</p></div>
-  <div class="card"><h4>块因果掩码 + KV 缓存</h4><p>一块是一个时间单位内所有玩家的 token。Solaris 每块 1,760 个 token，窗口 6 帧；MIRA 缓存旋转前的 K，每步重新编号位置；Gamma-World 另有一份 hub 缓存。</p></div>
-  <div class="card"><h4>流匹配</h4><p>从噪声到数据沿直线插值，网络回归速度 v = ε − x<sub>0</sub>。几乎所有基于视频底座的工作都使用流匹配。</p></div>
-  <div class="card"><h4>扩散强制</h4><p class="en">Diffusion Forcing</p><p>每帧（或每块）独立采样噪声等级。WorldCast 改用 teacher forcing 加轻度加噪的上下文；MultiGen 使用加噪的上下文。</p></div>
-  <div class="card"><h4>DMD 与 Self Forcing</h4><p class="en">Distribution Matching Distillation</p><p>以老师的分数减去 critic 的分数作为梯度；Self Forcing 让学生在自己生成的历史上计算损失。Solaris 的检查点式实现把显存从约 64 GiB 降到 27 GiB。</p></div>
-  <div class="card"><h4>动作注入</h4><p>方式包括 Matrix-Game 2.0 的动作模块（Solaris）、共享编码器加每层线性层（Gamma-World）、AdaLN 低秩适配器（WorldCast）、交叉注意力（MultiGen、MultiWorld），以及只输入状态模块、不输入渲染器（Khora、MASS）。</p></div>
+  <div class="card"><h4>三维旋转位置编码（3D RoPE）</h4><p>将时间、高度和宽度编码为查询与键向量的旋转角，使注意力能利用相对位置。Gamma-World 还从中划出一部分维度编码玩家身份。</p></div>
+  <div class="card"><h4>时间窗口与缓存</h4><p>窗口限定能直接访问的历史，缓存用来复用计算。MIRA 缓存旋转前的键，滑动时重新编号。Gamma-World 还单独缓存共享的 hub token。</p></div>
+  <div class="card"><h4>流匹配</h4><p>若用 x<sub>t</sub> = (1 − t)x<sub>0</sub> + tε 连接数据和噪声，训练目标就是速度 ε − x<sub>0</sub>。生成时从噪声端沿反方向积分。</p></div>
+  <div class="card"><h4>扩散强制</h4><p class="en">Diffusion Forcing</p><p>每帧（或每块）独立采样噪声等级。WorldCast 改用 teacher forcing 加轻度加噪的上下文。MultiGen 使用加噪的上下文。</p></div>
+  <div class="card"><h4>Self Forcing 与 DMD</h4><p>前者决定学生在训练中读取谁生成的历史，后者决定如何用教师模型指导少步生成。二者可以搭配使用。</p></div>
+  <div class="card"><h4>动作条件</h4><p>Solaris 为每名玩家单独编码动作。MultiWorld 先汇总所有人的动作，再送入各视角。MASS 用动作更新世界状态，渲染器只读取更新后的状态。</p></div>
   <div class="card"><h4>玩家身份</h4><p>表示方式包括可学习的 ID 表、单纯形 RoPE 相位、网格位置加嵌入、条件图中的身份通道和身份参考图，详见第 7 节。</p></div>
-  <div class="card"><h4>相机与位置条件</h4><p>形式包括相机对齐的投影图（WorldCast、Khora、MASS）、渲染出的几何视频（MetaWorld）、1D 视差（MultiGen）和 Plücker 射线（WorldCast）。联合生成路线的几篇都不使用这类条件。</p></div>
-  <div class="card"><h4>共享状态的载体</h4><p>按从隐式到显式排列：共享自注意力 → hub token → 寄存器 token → VGGT 特征快照 → 共享点云 → 地图 + 位姿 → mesh + 实体表 → 符号状态。</p></div>
+  <div class="card"><h4>相机条件</h4><p>MultiGen 用视差描述墙离玩家有多远。Khora 和 WorldCast 将其他玩家投影到目标相机的坐标系。MetaWorld 则从共享点云渲染出条件视频。</p></div>
+  <div class="card"><h4>共享特征与共享状态</h4><p>hub token 负责在去噪过程中传递信息。寄存器可以将信息带到下一帧。地图和实体表还允许系统直接读写场景中的位置与属性。</p></div>
  </div>
 
- <h3>评测指标</h3>
- <p>11 篇工作没有共同基准，所用指标按测量对象可以分成六类：</p>
+ <h3>评测指标各自能回答什么？</h3>
+ <p>假设两名玩家各自都看见一座逼真的房子，其中一人看到的门朝东，另一人看到的门却朝西。单路画质指标很可能给出高分。要发现矛盾，需要把两路画面放回同一个坐标系，或设计一道必须同时观察两路画面才能回答的问题。</p>
  <div class="tw"><table class="stack wide">
-  <thead><tr><th>类别</th><th>指标</th><th><span class="nw">测量对象</span></th><th><span class="nw">使用的论文</span></th><th><span class="nw">测不到的内容</span></th></tr></thead>
+  <thead><tr><th>类别</th><th>指标</th><th><span class="nw">测量对象</span></th><th><span class="nw">使用的论文</span></th><th><span class="nw">解释时的限制</span></th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">画质 · 分布</span></th><td><span class="nw">FID、</span><span class="nw">FVD</span><span class="nw">（越小越好）</span></td><td>单帧或短视频的分布与真实画面的距离</td><td><span class="nw">Solaris、</span><span class="nw">Gamma-World、</span><span class="nw">WorldWeaver、</span><span class="nw">Khora、</span><span class="nw">MIRA、</span><span class="nw">WorldCast、</span><span class="nw">MultiWorld</span></td><td><span class="nw">时序与跨视角一致性；</span><span class="nw">跨论文不可比</span></td></tr>
-   <tr><th><span class="nw">画质 · 对真值</span></th><td><span class="nw">PSNR、</span><span class="nw">SSIM、</span><span class="nw">LPIPS</span></td><td><span class="nw">相同首帧和动作下，</span>与真实录像逐帧的相似度</td><td><span class="nw">WorldCast、</span><span class="nw">Khora、</span><span class="nw">MultiGen、</span><span class="nw">MultiWorld、</span><span class="nw">MASS</span></td><td><span class="nw">会惩罚合理的偏离；</span>推理时是否提供真实状态，<span class="nw">数字差别很大</span></td></tr>
+   <tr><th><span class="nw">画质 · 分布</span></th><td><span class="nw">FID、</span><span class="nw">FVD</span><span class="nw">（越小越好）</span></td><td>单帧或短视频的分布与真实画面的距离</td><td><span class="nw">Solaris、</span><span class="nw">Gamma-World、</span><span class="nw">WorldWeaver、</span><span class="nw">Khora、</span><span class="nw">MIRA、</span><span class="nw">WorldCast、</span><span class="nw">MultiWorld</span></td><td>不能直接检验跨视角对应关系，不同设置的分数也难以比较</td></tr>
+   <tr><th><span class="nw">画质 · 对真值</span></th><td><span class="nw">PSNR、</span><span class="nw">SSIM、</span><span class="nw">LPIPS</span></td><td><span class="nw">相同首帧和动作下，</span>与真实录像逐帧的相似度</td><td><span class="nw">WorldCast、</span><span class="nw">Khora、</span><span class="nw">MultiGen、</span><span class="nw">MultiWorld、</span><span class="nw">MASS</span></td><td><span class="nw">会惩罚合理的偏离。</span>推理时是否提供真实状态，<span class="nw">数字差别很大</span></td></tr>
    <tr><th><span class="nw">画质 · 无参考</span></th><td><span class="nw">VBench 各维</span></td><td>单路视频自身的稳定性和观感</td><td><span class="nw">MetaWorld、</span><span class="nw">WorldCast</span></td><td>无法衡量内容是否正确、<span class="nw">是否一致</span></td></tr>
-   <tr><th><span class="nw">任务问答</span></th><td><span class="nw">Solaris VLM 五类、</span><span class="nw">对手出现率、</span><span class="nw">SRSC</span></td><td>剧本场景中对方是否出现在应在的位置</td><td><span class="nw">Solaris、</span><span class="nw">WorldWeaver、</span><span class="nw">MultiGen、</span><span class="nw">MASS</span></td><td><span class="nw">每类只有 32–64 段；</span>Consistency 的反侧一半题目几乎不需要模型做对任何事</td></tr>
-   <tr><th>检测器</th><td><span class="nw">渲染率 / 误画率；</span><span class="nw">F1、</span><span class="nw">方向、</span><span class="nw">姿态</span></td><td>其他玩家是否画在给定位置</td><td><span class="nw">WorldCast、</span><span class="nw">Khora</span></td><td><span class="nw">身份、</span><span class="nw">队伍和朝向；</span>检测器只在一张地图上验证过</td></tr>
-   <tr><th><span class="nw">跨视角几何</span></th><td><span class="nw">CVC、</span>Mat. Pix. / Inliers / RotErr、<span class="nw">深度一致性、</span><span class="nw">RPE、</span><span class="nw">X-view</span></td><td>两路画面是否属于同一个 3D 世界</td><td><span class="nw">MetaWorld、</span><span class="nw">Khora、</span><span class="nw">WorldCast、</span><span class="nw">MultiWorld、</span><span class="nw">MASS</span></td><td>五种“一致性”的定义各不相同，<span class="nw">无法相互换算</span></td></tr>
-   <tr><th><span class="nw">动作 / 状态</span></th><td><span class="nw">IDM 准确率、</span><span class="nw">ARR、</span><span class="nw">状态探针、</span><span class="nw">位置误差</span></td><td>按下的键是否体现在画面中；<span class="nw">状态是否正确</span></td><td><span class="nw">MultiWorld、</span><span class="nw">MIRA、</span><span class="nw">WorldCast、</span><span class="nw">MASS</span></td><td>“动作是否作用到了正确的玩家”目前没有工作测量</td></tr>
+   <tr><th><span class="nw">任务问答</span></th><td><span class="nw">Solaris VLM 五类、</span><span class="nw">对手出现率、</span><span class="nw">SRSC</span></td><td>指定动作、对象和事件是否符合预期</td><td><span class="nw">Solaris、</span><span class="nw">WorldWeaver、</span><span class="nw">MultiGen、</span><span class="nw">MASS</span></td><td><span class="nw">Solaris 每类只有 32–64 段。</span>反向转身时，两幅画面不同就可能通过</td></tr>
+   <tr><th>检测器</th><td><span class="nw">渲染率 / 误画率、</span><span class="nw">F1、</span><span class="nw">方向、</span><span class="nw">姿态</span></td><td>其他玩家是否画在给定位置</td><td><span class="nw">WorldCast、</span><span class="nw">Khora</span></td><td><span class="nw">部分指标未检验身份、</span><span class="nw">队伍和朝向。</span>检测器的跨地图表现未知</td></tr>
+   <tr><th>几何与状态</th><td>CVC、匹配像素、内点、旋转误差、深度一致性、RPE、X-view</td><td>检查重建几何、相机运动或语义网格</td><td>MetaWorld、Khora、WorldCast、MultiWorld、MASS</td><td>RPE 在单路视频上计算。跨视角指标也可能受纹理和遮挡影响</td></tr>
+   <tr><th><span class="nw">动作 / 状态</span></th><td><span class="nw">IDM 准确率、</span><span class="nw">ARR、</span><span class="nw">状态探针、</span><span class="nw">位置误差</span></td><td>能否从画面恢复动作，<span class="nw">状态是否正确</span></td><td><span class="nw">MultiWorld、</span><span class="nw">MIRA、</span><span class="nw">WorldCast、</span><span class="nw">MASS</span></td><td>单看按键恢复率，无法确认动作影响了哪名玩家</td></tr>
   </tbody>
  </table></div>
 
- <h3>判断差距是否可信</h3>
- <div class="cards">
-  <div class="card"><h4>1　把分数换回片段数</h4><p>VLM 类分数乘以片段数，就是通过的片段数。Solaris 测试集每类 32 段时，1 段对应 3.125 分；64 段的类别中，1 段对应 1.5625 分。</p></div>
-  <div class="card"><h4>2　估计噪声</h4><p>按二项分布估计，两个模型之差的一倍标准误在 32 段时约为 4 段，64 段时约为 6 段。此外还要叠加裁判本身的抖动：Solaris 对同一批视频判了 3 次，标准差最大为 ±7.1 分。</p></div>
-  <div class="card"><h4>3　与噪声比较</h4><p>差距超过两倍噪声才算可信；给出配对置信区间的论文（WorldCast、Khora），看区间是否包含 0。</p></div>
-  <div class="card"><h4>4　判断能推广多远</h4><p>考虑场景是否过窄、评测的是否是实际部署的模型、测试人数是否超出训练、片段是否经过筛选。</p></div>
- </div>
+ <h3>分数差几分，意味着多通过了几段录像？</h3>
+ <p>Solaris 的 Grounding 只有 32 段，每多通过一段，得分就提高 3.125 个百分点。Consistency 有 64 段，相同的变化只对应 1.5625 个百分点。下文将通过率换算为近似片段数，便于判断差距的大小。原表对多次评分取了平均，因此换算值可能经过取整。</p>
+ <p>这里有两种不确定性。换一组测试片段，结果可能变化。让视觉语言模型（VLM）重评同一组视频，得分也会波动。Solaris 报告的标准差来自后者。若两个模型用的是同一批片段，还要知道哪些片段只有其中一个模型通过，才能估计配对差异。只有总分时，本文保留差值，不据此判断统计显著性。</p>
+
  <div class="tw"><table class="res stack">
-  <thead><tr><th><span class="nw">原文的说法</span></th><th><span class="nw">换算结果</span></th><th>结论</th></tr></thead>
+  <thead><tr><th>对照实验</th><th>观测结果</th><th>可支持的判断</th></tr></thead>
   <tbody>
-   <tr><th>Solaris 的序列拼接优于帧拼接<span class="nw">（Consistency）</span></th><td><span class="nw">约 46 对 32 段</span><span class="nw">（共 64 段）</span>，<span class="nw">相差 14 段</span></td><td class="hl"><span class="nw">超过两倍噪声，</span>但基线的初始化存在错位</td></tr>
-   <tr><th>WorldWeaver 优于官方 Solaris<span class="nw">（Consistency）</span></th><td><span class="nw">约多 3 段</span><span class="nw">（共 64 段）</span></td><td><span class="nw">小于裁判抖动</span><span class="nw">（±7.1 分）</span>，<span class="nw">不能算作提升</span></td></tr>
-   <tr><th>Gamma-World 的 hub 优于密集注意力</th><td>FVD 223.4 对 228.5，<span class="nw">没有误差条</span></td><td><span class="nw">两者相差 5 FVD，</span>而同一篇论文中 hub 数从 8 改到 128 也只差 2.9；hub 的价值仅在于节省算力</td></tr>
-   <tr><th><span class="nw">MIRA：</span><span class="nw">多人优于单人</span></th><td>gFID 9.35 对 10.15，<span class="nw">单一种子，</span><span class="nw">只看一个视角</span></td><td>与同一模型两处读数之差<span class="nw">（约 0.8）</span><span class="nw">处于同一量级</span></td></tr>
-   <tr><th>WorldCast 的记忆在 30 秒后有效</th><td>+1.23 dB [0.91, 1.55]，<span class="nw">配对比较</span></td><td class="hl"><span class="nw">区间不含 0，</span><span class="nw">提升可信</span></td></tr>
-   <tr><th>Khora 的 CVC-XView 更好</th><td>五个模型的全距 0.008，小于配对与错配样本之差 0.017</td><td><span class="nw">该指标没有区分度</span></td></tr>
+   <tr><th>Solaris 的两种拼接方式</th><td>Consistency 约 46/64 对 32/64</td><td>序列拼接多通过约 14 段。两组的权重初始化也有差异。</td></tr>
+   <tr><th>WorldWeaver 与原版 Solaris</th><td>Consistency 相差 5.2 个百分点，约 3/64 段</td><td>原版 Solaris 重复评分的标准差为 7.1 个百分点。缺少同批次的配对结果。</td></tr>
+   <tr><th>Gamma-World 的稀疏与密集注意力</th><td>FVD 为 223.4 和 228.5，未报告方差</td><td>画质差距较小。增加人数后的延迟差异更值得关注。</td></tr>
+   <tr><th>MIRA 的多人和单人生成</th><td>gFID 为 9.35 和 10.15，取一个视角评测</td><td>只评一个视角，无法判断四名玩家看到的球是否在同一位置。</td></tr>
+   <tr><th>WorldCast 推理时开关记忆</th><td>30 秒后 PSNR 的配对差为 +1.23 dB，95% 置信区间为 [0.91, 1.55]</td><td>在给定真实位置的条件下，记忆改善了后半段的画面重建。</td></tr>
+   <tr><th>Khora 的 CVC-XView</th><td>五个模型得分为 0.831–0.839，错配视角仍有 0.833</td><td>错配样本也落在模型得分区间内，单凭该指标难以区分场景是否一致。</td></tr>
   </tbody>
  </table></div>
 
- <h3>不能直接横向比较的数字</h3>
- <div class="cards">
-  <div class="card"><h4>同名基线并不是同一个模型</h4><p>“Solaris”在四篇论文里指四个不同的模型：Gamma-World 重新测量，Khora 在 CS:GO 上重训，WorldCast 放进自己的 5B 底座重训，WorldWeaver 在新数据上重训；WorldWeaver 表中另有一行与 Solaris 表 2 的对应一行逐位相同。</p></div>
-  <div class="card"><h4>是否提供真实状态</h4><p>Khora 在推理时提供了记录的位姿和他人轨迹，WorldCast 的主表提供了真实位置；它们与只输入首帧和动作的 Solaris、Gamma-World、MIRA 不在同一条件下。</p></div>
-  <div class="card"><h4>FID 与 FVD 的口径各不相同</h4><p>分辨率、生成长度、采样方式和特征网络都不一样；MIRA 中同一个 1B 模型，论文给出的两套 FVD 相差 6 倍。</p></div>
-  <div class="card"><h4>速度的口径</h4><p>分布式方法一人一卡，联合生成则一张卡容纳所有人。按每张卡的出帧数计算，2 人时 Gamma-World 为 26.0 帧 / 秒，WorldCast 为 23.4；“分布式更快”指的是每人的延迟能够保持，而不是同样的硬件能输出更多帧。</p></div>
- </div>
- <div class="note"><b>一套可以统一的评测口径</b>（汇集各篇做得较好的部分）：一致性只统计必须跨玩家传递信息的测试，同侧与反侧分开报告；几何一致性同时给出“真实画面同一时刻”的上限和“相隔 10 秒”的下限两条参照；报告片段数、种子数和配对置信区间；标明推理时提供了哪些真实状态；长时测试的停留时间要超过记忆窗口；速度报告每卡出帧数、硬件、分辨率、解码器以及是否包含等待时间。</div>
+ <h3>跨论文比较时，哪些条件必须对齐？</h3>
+ <p><b>基线的训练方式。</b>Khora 在 CS:GO 上重训了 Solaris，WorldCast 用自己的 5B 骨干网络重现了 Solaris 的联合注意力，WorldWeaver 则重新采集了 Minecraft 数据。表格中同名的 Solaris 可能只有结构相似。输入分辨率、生成长度和特征网络也会影响 FID 与 FVD。</p>
+ <p><b>推理时可用的信息。</b>给出对方的真实轨迹，测到的是渲染器能否把人放在正确的位置。只给初始画面和动作，模型还要自己预测轨迹。两种设置的差异在玩家互相遮挡时尤其明显。</p>
+ <p><b>每人帧率和总吞吐量。</b>在 WorldCast 的双人测速中，Gamma-World 用一张卡为两人各生成 13 帧/秒，合计 26 帧/秒。WorldCast 为每人配一张卡，每人 23.4 帧/秒。前者每卡输出更多帧，后者每名玩家看到的帧率更高。这个例子也说明了为什么要同时报告卡数、解码时间和同步等待。</p>
+ <div class="note"><b>本文建议</b>在同一批对局上成对比较模型，按对局估计置信区间，公开片段数和随机种子。对跨视角匹配，同时给出真实录像同步和错开 10 秒的结果作为参照。对记忆测试，至少让一部分遮挡时间超过模型的上下文窗口。</div>
+
 </div></section>
 
 <section id="joint" class="route joint"><div class="wrap">
  <h2>4　联合生成</h2>
- <p class="one">联合生成用一个模型在一次前向中同时对所有玩家的画面去噪，玩家之间在网络每一层的注意力里交换 token 级的信息。这条路线不需要位置、地图等外部状态，一致性完全由模型自己学习。</p>
+ <p class="one">乙按下放置键时，模型如何让甲的画面也多出一个方块？联合生成把两路视频放在同一次去噪过程中。乙的动作编码写入本视角的特征后，甲的视角就有机会通过注意力读取它。下面五项工作的差别，在于哪些特征彼此可见，以及这些信息能保留多久。</p>
  <div class="tw"><table class="stack wide">
   <thead><tr><th>子路线</th><th>论文</th><th><span class="nw">跨玩家通道</span></th><th><span class="nw">区分玩家</span></th><th><span class="nw">成本随人数</span></th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">序列拼接 · 全注意力</span></th><td><span class="nw">Solaris；</span>WorldWeaver 在此基础上增加共享寄存器</td><td>所有玩家的 token 拼成一条序列做自注意力；WorldWeaver 另有 256 个寄存器，<span class="nw">每帧刷新一次</span></td><td><span class="nw">可学习的玩家 ID 表</span></td><td>平方</td></tr>
+   <tr><th><span class="nw">序列拼接 · 全注意力</span></th><td><span class="nw">Solaris、</span>WorldWeaver</td><td>所有玩家的 token 拼成一条序列做自注意力。WorldWeaver 另有 256 个寄存器，<span class="nw">每帧刷新一次</span></td><td><span class="nw">可学习的玩家 ID 表</span></td><td>平方</td></tr>
    <tr><th><span class="nw">网格拼接</span></th><td>MIRA</td><td>四个视角的 latent 沿高度方向拼接，<span class="nw">空间注意力跨越视角</span></td><td>网格里的固定位置 + 动作上的玩家嵌入</td><td>平方</td></tr>
-   <tr><th><span class="nw">hub 中转</span></th><td><span class="nw">Gamma-World</span></td><td>玩家之间不直接互相注意，只经由每帧 8 个 hub token 中转</td><td>RoPE 玩家维度 + 单纯形顶点，<span class="nw">不含可学习参数</span></td><td><span class="nw">线性</span>（训练老师时仍为平方）</td></tr>
-   <tr><th>逐帧跨分支 + 共享点云</th><td><span class="nw">MetaWorld</span></td><td><span class="nw">每一层中，</span>分支 i 的第 f 帧注意分支 j 的第 f 帧；<span class="nw">输入端共享 3D 点云</span></td><td>各自的条件视频和身份参考图</td><td><span class="nw">每人一次 14B 前向</span></td></tr>
+   <tr><th><span class="nw">hub 中转</span></th><td><span class="nw">Gamma-World</span></td><td>每帧 8 个 hub token 汇总各视角特征，再传回各视角</td><td>RoPE 玩家维度 + 单纯形顶点，<span class="nw">不含可学习参数</span></td><td><span class="nw">线性</span>（双向教师仍为平方）</td></tr>
+   <tr><th>逐帧跨分支 + 共享点云</th><td><span class="nw">MetaWorld</span></td><td><span class="nw">每一层中，</span>分支 i 的第 f 帧注意分支 j 的第 f 帧。<span class="nw">输入端共享 3D 点云</span></td><td>各自的条件视频和身份参考图</td><td><span class="nw">每人一次 14B 前向</span></td></tr>
   </tbody>
  </table></div>
- <div class="cards three">
-  <div class="card"><h4>共同优势</h4><p>训练数据只需要多人同步录像和每人的动作，不需要位置和地图；跨玩家的细节（谁击中了谁、谁搭了什么）理论上可以在注意力中直接对齐。</p></div>
-  <div class="card"><h4>共同代价</h4><p>所有玩家都在同一次前向、同一张卡上计算：WorldCast 实测同一模型在 2、4、5 人时的训练激活显存分别为 22.5、64.7、100.9 GiB。人数在训练时固定（Solaris 为 2，MIRA 为 4，Gamma-World 的顶点池为 4）。</p></div>
-  <div class="card"><h4>尚未解决</h4><p>窗口以外的记忆：Solaris 的窗口为 1.2 秒，Gamma-World 约 4.7 秒，MIRA 为 2–4 秒，只有 WorldWeaver 增加了寄存器。此外，多数工作的跨视角一致性没有定量指标。</p></div>
- </div>
+ <p>直接拼接最容易实现，但视角数翻倍时，密集自注意力需要计算的 token 对数会变成四倍。WorldCast 团队在同一骨干上测试联合生成，2、4、5 人时的训练激活显存依次为 22.5、64.7、100.9 GiB。Gamma-World 试图减少每一帧需要交换的信息，WorldWeaver 则关心相反的问题，即哪些信息值得跨帧保留。</p>
+
 </div></section>
 
 <section id="solaris" class="paper joint"><div class="wrap">
  <h2><span class="no">4.1</span>Solaris</h2>
  <p class="meta">纽约大学 · 2026-02 · <a href="https://arxiv.org/abs/2602.22208">论文</a> · <a href="https://github.com/solaris-wm/solaris">代码</a> · <a href="https://huggingface.co/nyu-visionx/solaris">权重</a></p>
- <p class="one">Solaris 是联合生成路线的起点：两个玩家的 token 拼成一条序列，每一层一起做自注意力，模型只依靠可学习的玩家 ID 区分两个玩家。</p>
+ <p class="one">在 Minecraft 中，两名玩家都拿到首帧和各自的操作记录，谁也拿不到对方的坐标。Solaris 将两路视频的 token 拼成一个序列，再用玩家 ID 区分它们。这样，模型有机会从同步录像中学到甲的操作如何改变乙的视野。最直接的检验来自搭建任务。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
   <dt>输入</dt><dd>两个玩家各 1 张首帧，以及各自每帧的操作（23 个按键和视角变化）</dd>
   <dt>输出</dt><dd>两人各自的第一人称视频，以自回归方式生成</dd>
   <dt>不使用</dt><dd>相机位姿、地图和共享世界状态</dd>
-  <dt>环境</dt><dd>Minecraft，2 人；训练数据为 1264 万帧由脚本 bot 合成的录像</dd>
+  <dt>环境</dt><dd>Minecraft，2 人。训练数据为 1264 万帧由脚本 bot 合成的录像</dd>
  </dl>
 
- <h3>训练流程</h3>
+ <h3>从单人录像到双人交互</h3>
  <div class="cards">
-  <div class="card"><h4>1　单人双向</h4><p>以 Matrix-Game 2.0 为底座，在 VPT 单人数据上训练，并把动作空间扩展到完整键位。</p><p class="pro"><span class="k">优点</span>单人数据量约为双人数据的 32 倍（推断），模型先学会生成世界画面</p><p class="con"><span class="k">缺点</span>这一阶段学不到两人之间的互动</p></div>
-  <div class="card"><h4>2　双人双向</h4><p>两人的 token 拼成一条序列，并加入玩家 ID；该模型之后作为老师。</p><p class="pro"><span class="k">优点</span>模型能看到整段视频，质量最好</p><p class="con"><span class="k">缺点</span>需要看到未来帧，不能实时生成</p></div>
-  <div class="card"><h4>3　双人因果</h4><p>加入因果掩码和 6 帧滑动窗口，每帧独立加噪。</p><p class="pro"><span class="k">优点</span>可以逐帧流式生成</p><p class="con"><span class="k">缺点</span>窗口只有约 1.2 秒；训练时看到的是真实历史，推理时看到的是自己生成的历史</p></div>
-  <div class="card"><h4>4　Self Forcing + DMD</h4><p>学生自己滚动生成，由阶段 2 的老师打分，蒸馏为少步采样。</p><p class="pro"><span class="k">优点</span>训练与推理的条件一致，少步采样可以实时运行</p><p class="con"><span class="k">缺点</span>生成器只训练了 240 步</p></div>
+  <div class="card"><h4>1　单人预训练</h4><p>先在 VPT 单人录像上微调 Matrix-Game 2.0，补齐操作键位。按帧数估算，这部分数据约为双人数据的 32 倍。</p></div>
+  <div class="card"><h4>2　双人联合训练</h4><p>拼接两路视频的 token，加入玩家 ID，对整段视频做双向注意力。这个阶段得到的模型随后用作蒸馏教师。</p></div>
+  <div class="card"><h4>3　因果训练</h4><p>给不同帧独立加噪，并将注意力限制在最近 6 个潜帧内，约合 1.2 秒。训练时的历史来自真实录像。</p></div>
+  <div class="card"><h4>4　Self Forcing 与 DMD</h4><p>学生接着自己生成的历史预测下一帧，第二阶段的教师模型提供蒸馏信号。该阶段共更新生成器 240 次。</p></div>
  </div>
  <div class="cards three">
-  <div class="card new"><h4>SolarisEngine<span class="tag">创新</span></h4><p>由多个 bot 协作采集数据的引擎，画面与操作逐帧对齐，已开源。</p></div>
-  <div class="card new"><h4>多人序列拼接<span class="tag">首次用于开放世界</span></h4><p>这一方法来自多视角扩散模型；模型权重无需改动，但计算量随人数平方增长。</p></div>
-  <div class="card new"><h4>Checkpointed Self Forcing<span class="tag">实现改进</span></h4><p>先在不保留梯度的情况下生成，再用一次前向重新计算；8 层时显存从 64 GiB 降到 27 GiB。</p></div>
+  <div class="card new"><h4>SolarisEngine</h4><p>由多个 bot 协作采集数据的引擎，画面与操作逐帧对齐，已开源。</p></div>
+  <div class="card"><h4>多人序列拼接</h4><p>拼接发生在序列维度，可以沿用原模型的输入和输出投影。序列加长后，自注意力的计算量随人数呈平方增长。</p></div>
+  <div class="card new"><h4>Checkpointed Self Forcing</h4><p>先在不保留梯度的情况下生成，再用一次前向重新计算。8 层时显存从 64 GiB 降到 27 GiB。</p></div>
  </div>
  <figure><div class="sheet"><img width="661" height="545" src="figs/_old-old_0.png" loading="lazy" decoding="async" alt="Solaris 图 7"></div>
-  <figcaption>图 7：Checkpointed Self Forcing 的流程，(E) 为峰值显存。<a href="https://arxiv.org/html/2602.22208v2#S5.F7">原文</a></figcaption></figure>
+  <figcaption>图 7　Checkpointed Self Forcing 的流程，(E) 为峰值显存。<a href="https://arxiv.org/html/2602.22208v2#S5.F7">原文</a></figcaption></figure>
 
- <h3>结构细节</h3>
+ <h3>动作如何从一个视角传到另一个视角？</h3>
  <div class="cards">
-  <div class="card"><h4>token</h4><p>每人每帧的 latent 为 44 × 80，按 2 × 2 切块后得到 880 个 token；两人拼接后共 1760 个 token，一起做自注意力。</p></div>
+  <div class="card"><h4>token</h4><p>每人每帧的 latent 为 44 × 80，按 2 × 2 切块后得到 880 个 token。两人拼接后共 1760 个 token，一起做自注意力。</p></div>
   <div class="card"><h4>位置编码</h4><p>每个玩家各自使用 3D RoPE（时间、高、宽），两人的位置编码完全相同，只能依靠玩家 ID 区分。</p></div>
-  <div class="card"><h4>玩家 ID</h4><p>玩家 ID 是可学习的嵌入，在每层多人自注意力开始前加到该玩家的所有 token 上；ID 表只有 2 行，增加玩家需要补一行并重新训练。</p></div>
-  <div class="card"><h4>每个 DiT 块</h4><ol><li>加入玩家 ID 后做两人联合自注意力（含 6 帧缓存），这是唯一的跨玩家通道</li><li>首帧交叉注意力（cross-attention），两人各自计算</li><li>动作模块，两人各自计算（玩家维并入 batch 维）；代码中它只在 30 个块的前 15 个块运行（<code class="m">world_model.py</code>）</li><li>FFN，两人各自计算</li></ol></div>
+  <div class="card"><h4>玩家 ID</h4><p>玩家 ID 是可学习的嵌入，在每层多人自注意力开始前加到该玩家的所有 token 上。公开模型的 ID 表只有两行，扩展人数需要处理新玩家的嵌入。</p></div>
+  <div class="card"><h4>每个 DiT 块</h4><ol><li>加入玩家 ID 后做两人联合自注意力（含 6 帧缓存），这是唯一的跨玩家通道</li><li>首帧交叉注意力（cross-attention），两人各自计算</li><li>动作模块，两人各自计算（玩家维并入 batch 维）。代码中它只在 30 个块的前 15 个块运行（<code class="m">world_model.py</code>）</li><li>FFN，两人各自计算</li></ol></div>
  </div>
- <p class="small">出处：§4.2（<a href="https://arxiv.org/html/2602.22208v2#S4.SS2">原文</a>）；latent 尺寸取自 Matrix-Game 2.0 的配置（输入 352 × 640，下采样 8 倍）；数据分辨率为 360 × 640，模型实际生成 352 × 640。</p>
+ <p class="small">见 §4.2（<a href="https://arxiv.org/html/2602.22208v2#S4.SS2">原文</a>）。latent 尺寸取自 Matrix-Game 2.0 的配置（输入 352 × 640，下采样 8 倍）。数据分辨率为 360 × 640，模型实际生成 352 × 640。</p>
 
- <h3>评测指标</h3>
- <p>评测时，先由 bot 在真实游戏中录制一段视频，再让模型按相同的首帧和操作生成视频，截取画面向 VLM 提出有标准答案的问题，全部答对才算通过。</p>
+ <h3>五类互动任务和画质评测</h3>
+ <p>脚本控制的玩家先在游戏里完成一段操作。模型以相同的首帧和动作生成视频，视觉语言模型再根据指定帧回答问题。一个片段的所有问题都答对，才算通过。</p>
  <div class="cards three">
   <div class="card"><h4>Movement<small>64 段</small></h4><p class="scn">一人走动或转头，另一人观察</p><p>检验对方的动作是否正确地出现在自己的画面中</p></div>
   <div class="card"><h4>Grounding<small>32 段</small></h4><p class="scn">一人转开视线再转回</p><p>检验模型是否记得对方的位置</p></div>
@@ -466,98 +462,82 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
   <div class="card"><h4>FID</h4><p class="scn">画面是否接近真实</p><p>只衡量画质，不衡量两人的画面是否一致</p></div>
  </div>
  <figure><div class="sheet"><img width="529" height="565" src="figs/_old-old_1.jpg" loading="lazy" decoding="async" alt="Solaris 图 14"></div>
-  <figcaption>图 14：每类测试截取哪几帧、提出什么问题。<a href="https://arxiv.org/html/2602.22208v2#A4.F14">原文</a></figcaption></figure>
+  <figcaption>图 14　每类测试截取哪几帧、提出什么问题。<a href="https://arxiv.org/html/2602.22208v2#A4.F14">原文</a></figcaption></figure>
 
- <h3>结果</h3>
- <div class="note">分数乘以片段数即为通过的段数。两个分数之差的抽样噪声约为 ±4 段（32 段）或 ±6 段（64 段），差距在两倍噪声以内时无法说明哪个模型更好。表中的 ± 只是 VLM 判 3 次的波动，并不是抽样误差。</div>
+ <h3>序列拼接改善了哪些任务？</h3>
+ <p>Building 最接近开头的例子。一名玩家放置方块，另一名玩家在场观察。序列拼接的通过率为 20.8%，帧拼接为 0%。按 32 个片段换算，前者约通过 7 段。这说明模型有时能把搭建动作传到另一个视角，但多数片段仍然失败。</p>
  <figure><div class="sheet"><img width="712" height="120" src="figs/_old-old_2.png" loading="lazy" decoding="async" alt="Solaris 表 2"></div>
-  <figcaption>表 2：与帧拼接基线以及不做单人预训练的版本对比。<a href="https://arxiv.org/html/2602.22208v2#S7.T2">原文</a></figcaption></figure>
+  <figcaption>表 2　与帧拼接基线以及不做单人预训练的版本对比。<a href="https://arxiv.org/html/2602.22208v2#S7.T2">原文</a></figcaption></figure>
  <figure><div class="sheet"><img width="712" height="117" src="figs/_old-old_3.png" loading="lazy" decoding="async" alt="Solaris 表 3"></div>
-  <figcaption>表 3：Self Forcing 阶段的消融，最后一行即 Solaris。<a href="https://arxiv.org/html/2602.22208v2#S7.T3">原文</a></figcaption></figure>
+  <figcaption>表 3　Self Forcing 阶段的消融，最后一行即 Solaris。<a href="https://arxiv.org/html/2602.22208v2#S7.T3">原文</a></figcaption></figure>
  <div class="tw"><table class="res stack">
   <thead><tr><th>对比</th><th><span class="nw">通过段数</span></th><th>结论</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">Building：</span><span class="nw">Solaris 对帧拼接</span></th><td><span class="nw">7 对 0</span><span class="nw">（/32）</span></td><td class="hl"><span class="nw">Solaris 明显更好</span></td></tr>
-   <tr><th><span class="nw">Consistency：</span><span class="nw">同上</span></th><td><span class="nw">46 对 32</span><span class="nw">（/64）</span></td><td class="hl"><span class="nw">Solaris 明显更好；</span><span class="nw">基线接近随机猜测</span></td></tr>
-   <tr><th>Movement / Grounding / Memory：<span class="nw">同上</span></th><td><span class="nw">44 对 49、</span><span class="nw">20 对 17、</span><span class="nw">12 对 12</span></td><td><span class="nw">差距在噪声范围内，</span><span class="nw">无法区分</span></td></tr>
-   <tr><th><span class="nw">FID：</span><span class="nw">同上</span></th><td><span class="nw">五类都更低</span></td><td class="hl"><span class="nw">画质更好</span></td></tr>
-   <tr><th><span class="nw">去掉单人预训练</span></th><td>Grounding 9 对 20，<span class="nw">Building 0 对 7</span></td><td class="hl"><span class="nw">单人预训练有效</span></td></tr>
-   <tr><th><span class="nw">ODE 初始化</span></th><td><span class="nw">Grounding 1 对 20</span></td><td><span class="nw">在这套设置下训练崩溃</span></td></tr>
-   <tr><th><span class="nw">KV 反传</span></th><td><span class="nw">FID 五类更低；</span><span class="nw">Memory 12 对 16</span></td><td><span class="nw">画质更好；</span>“动作跟随变差”的差距在噪声范围内</td></tr>
+   <tr><th>Building</th><td>约 7/32 对 0/32</td><td>序列拼接能生成部分可被观察者识别的搭建过程。</td></tr>
+   <tr><th>Consistency</th><td>约 46/64 对 32/64</td><td>两种转向合并计分，需进一步区分同向和反向。</td></tr>
+   <tr><th>另外三类任务</th><td>Movement 约 44 对 49，Grounding 约 20 对 17，Memory 约 12 对 12</td><td>序列拼接的优势没有覆盖所有任务。</td></tr>
+   <tr><th>FID</th><td>序列拼接在五类场景中的 FID 均更低</td><td>单帧分布更接近真实录像，Memory 的通过率却没有变化。</td></tr>
+   <tr><th>去掉单人预训练</th><td>Grounding 从约 20 段降至 9 段，Building 从约 7 段降至 0 段</td><td>在当前双人数据量下，单人预训练有帮助。</td></tr>
+   <tr><th>ODE 初始化</th><td>Grounding 从约 20 段降至 1 段</td><td>这一训练配置出现明显退化，尚不能推广到其他配置。</td></tr>
+   <tr><th>通过 KV 缓存反向传播</th><td>五类 FID 都降低，Memory 约 12 段对 16 段</td><td>画质有所改善。动作跟随能力的变化还需更多样本验证。</td></tr>
   </tbody>
  </table></div>
 
- <h3>分析与局限</h3>
- <div class="cards">
-  <div class="card"><h4>未控制的变量</h4><ul>
-   <li>帧拼接基线训练了多少步、是否走完 4 个阶段，论文没有说明；它的切块嵌入和输出头在非严格加载时被截断或补零，初始化本身就是错位的（<code class="m">trainer_mp.py:23-28</code>）</li>
-   <li>ODE 初始化导致训练崩溃，但它与 Matrix-Game 2.0（使用同样的初始化而没有崩溃）之间相差训练步数、KV 反传和人数三个变量</li>
-   <li>“长上下文老师有帮助”的结论缺少只改变老师上下文长度的对照实验</li>
-   <li>每个子测试只有 32 段，只判 3 次，且不更换随机种子</li>
-   <li>Grounding、Memory 以及 Movement 中的转头项，单人模型仅凭自己的首帧和动作就能通过（被观察的人不动，行动者转回原来的朝向）；真正需要跨玩家信息的只有 Movement 的平移项、Building，以及 Consistency 中同侧的一半</li>
-   <li>Consistency 的反侧题目只要两张画面不同就能通过，几乎不需要模型做对任何事；若反侧通过率按 93.75% 拆算，同侧大约只通过一半（推断）</li></ul></div>
-  <div class="card"><h4>后续工作的改进</h4><ul>
-   <li>平方成本：Gamma-World 用 hub 中转降为线性</li>
-   <li>人数固定（ID 表只有 2 行）：Gamma-World 用单纯形编码，可扩展到 4 人</li></ul></div>
-  <div class="card"><h4>尚未解决的问题</h4><ul>
-   <li>没有持久的共享状态：两人互相看不见之后，双方的世界会逐渐分叉（作者自述，见 <a href="https://arxiv.org/html/2602.22208v2#S8">§8</a>）</li>
-   <li>Memory 测试没有说明停留多长时间，因此测不出 1.2 秒窗口以外的记忆</li>
-   <li>跨玩家的世界改动（A 在 B 身后搭建房屋，B 转身后能否看到）尚无工作测量</li></ul></div>
-  <div class="card"><h4>可能的改进</h4><ul>
-   <li>评测：增加片段数、更换随机种子，并把 Memory 的停留时间设为变量</li>
-   <li>结构：改用 hub 中转以降低成本；加入记忆库，补充窗口以外的内容</li>
-   <li>实验：补充只改变老师上下文长度的对照</li></ul></div>
- </div>
+ <h3>通过测试需要知道另一名玩家做了什么吗？</h3>
+ <p>在 Consistency 中，两名玩家原先面对面，随后同时转过 90°。若他们看向同一侧，模型要在两幅画面中生成相似的景物。若他们看向相反两侧，裁判只要求两幅画面不同。即使两个视角各自独立生成，也可能通过后一种测试。将两类结果分开报告，更容易看出模型是否学到了空间对应关系。</p>
+ <p>Memory 也有类似的限制。假如对方在遮挡期间一直没动，模型只要恢复首帧布局就有机会答对。更有区分度的做法是让对方在遮挡期间随机移动，或增减一个方块，再改变遮挡时长。原文<a href="https://arxiv.org/html/2602.22208v2#S8">第 8 节</a>也提到，两人离开彼此视野后，生成的场景可能逐渐分化。</p>
+ <p class="small">复现这组对照时，还需核对帧拼接基线的训练步数和初始化。切块嵌入、输出头的形状发生变化，加载时可能截断或补零（<code class="m">trainer_mp.py:23–28</code>）。论文也未单独控制教师模型的上下文长度。</p>
+
 </div></section>
 
 <section id="gamma" class="paper joint"><div class="wrap">
  <h2><span class="no">4.2</span>Gamma-World</h2>
  <p class="meta">NVIDIA 等 · 2026-05 · <a href="https://arxiv.org/abs/2605.28816">论文</a> · <a href="https://github.com/nv-tlabs/Gamma-World">代码</a></p>
- <p class="one">Gamma-World 与 Solaris 同属联合生成，改变的是跨玩家通道：玩家之间不直接互相注意，只通过每帧 8 个 hub token 中转信息；玩家身份写入 RoPE，不需要可学习参数。</p>
+ <p class="one">在 Solaris 中，增加一名玩家就要延长所有玩家共同参与注意力计算的序列。Gamma-World 把这个问题拆开处理。玩家身份由旋转位置编码表示，各视角通过每帧 8 个共享的 hub token 交换信息。前者允许模型给新玩家分配身份，后者减少玩家增多时的计算量。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
-  <dt>输入</dt><dd>P 个玩家各自的首帧，以及各自的逐帧操作（同样是 23 个按键加视角变化）；代码还需要一句文字提示，由 Cosmos-Reason1 编码后经交叉注意力输入（论文没有提到）</dd>
+  <dt>输入</dt><dd>P 个玩家各自的首帧，以及各自的逐帧操作（同样是 23 个按键加视角变化）。代码还需要一句文字提示，由 Cosmos-Reason1 编码后经交叉注意力输入（论文没有提到）</dd>
   <dt>输出</dt><dd>P 个视角同步的未来视频</dd>
-  <dt>人数</dt><dd>只用 2 人数据训练，推理时直接扩展到 4 人</dd>
-  <dt>环境</dt><dd>Minecraft（仿照 SolarisEngine 自行采集，数据规模论文没有说明）；另有双臂机器人的定性展示</dd>
+  <dt>人数</dt><dd>在双人数据上训练，论文展示了直接扩展到四人的生成样例</dd>
+  <dt>环境</dt><dd>Minecraft（仿照 SolarisEngine 自行采集，数据规模论文没有说明）。另有双臂机器人的定性展示</dd>
  </dl>
 
- <h3>训练流程（底座 Cosmos-Predict2.5-2B）</h3>
+ <h3>教师模型与流式模型的区别</h3>
  <div class="cards three">
-  <div class="card"><h4>1　双向老师</h4><p>模型看到整段视频，所有玩家一起做注意力。</p><p class="pro"><span class="k">优点</span>质量最好（FVD 227）</p><p class="con"><span class="k">缺点</span>不能流式生成</p></div>
-  <div class="card"><h4>2　因果学生</h4><p>分块因果，每块独立加噪，使用 Hub 注意力，只看最近 24 帧。</p><p class="pro"><span class="k">优点</span>可以流式生成</p><p class="con"><span class="k">缺点</span>质量下降（FVD 266）</p></div>
-  <div class="card"><h4>3　DMD 蒸馏</h4><p>学生自己滚动生成，由老师打分，把采样压缩到 4 步。</p><p class="pro"><span class="k">优点</span>4 步采样、24 FPS，FVD 回到 240</p><p class="con"><span class="k">缺点</span>质量仍不如老师</p></div>
+  <div class="card"><h4>1　双向教师</h4><p>基于 Cosmos-Predict2.5-2B，所有玩家在整段视频上做密集自注意力。附录报告的 FVD 为 227。</p></div>
+  <div class="card"><h4>2　因果学生</h4><p>学生从基础模型单独训练，使用块因果掩码和稀疏 hub 注意力。每块独立加噪，窗口为 24 个潜帧。FVD 为 266。</p></div>
+  <div class="card"><h4>3　少步蒸馏</h4><p>学生使用自己生成的历史，在教师指导下蒸馏到 4 步，FVD 降至 240。作者报告了 24 FPS，未注明测速硬件。</p></div>
  </div>
  <div class="cards">
-  <div class="card new"><h4>单纯形玩家编码<span class="tag">创新</span></h4><p class="en">Simplex Rotary Agent Encoding</p><p>在 RoPE 中加入一段“玩家”频率（agent band），每个玩家对应正单纯形（regular simplex）的一个顶点（vertex）。这种编码没有参数，与玩家顺序无关，增加玩家不需要重新训练。</p></div>
-  <div class="card new"><h4>Hub 注意力<span class="tag">创新</span></h4><p class="en">Sparse Hub Attention</p><p>玩家之间不直接互相注意，只通过每帧 8 个共享的 hub token 中转信息，计算成本随人数线性增长。</p></div>
+  <div class="card"><h4>玩家身份</h4><p>每名玩家对应正单纯形的一个顶点，顶点坐标决定旋转角。预留顶点使推理时可以分配新的身份，无需再学习一行玩家嵌入。</p></div>
+  <div class="card"><h4>跨视角通信</h4><p>各视角分别读写共享的 hub token。固定每帧的 token 数和时间窗口后，学生模型的注意力计算量随人数线性增长。</p></div>
  </div>
  <figure><div class="sheet"><img width="728" height="503" src="figs/_old-old_4.png" loading="lazy" decoding="async" alt="Gamma-World 图 2"></div>
-  <figcaption>图 2：方法总览，右下为 Hub 注意力的掩码。<a href="https://arxiv.org/html/2605.28816v1#S3.F2">原文</a></figcaption></figure>
+  <figcaption>图 2　方法总览，右下为 Hub 注意力的掩码。<a href="https://arxiv.org/html/2605.28816v1#S3.F2">原文</a></figcaption></figure>
 
- <h3>结构细节：RoPE 的维度划分</h3>
+ <h3>RoPE 如何为玩家身份分配维度？</h3>
  <div class="rope" role="img" aria-label="每个注意力头 128 维：时间 64，玩家 32，高 16，宽 16"><span style="flex:64">时间 64</span><span class="p" style="flex:32">玩家 32</span><span style="flex:16">高 16</span><span style="flex:16">宽 16</span></div>
- <p class="small">上图是论文附录 D 的切分方式。代码中的实际切分如下（<code class="m">multiagent_rope.py:77-86</code>）：高、宽各取 128 // 3 = 42 维，剩下的 44 维时间维再对半分给时间和玩家：</p>
+ <p class="small">上图为论文附录 D 的划分。公开实现先为高和宽各分配 42 维，再将余下的 44 维均分给时间和玩家（<code class="m">multiagent_rope.py:77–86</code>），得到下图的配置。</p>
  <div class="rope" role="img" aria-label="代码实际：时间 22，玩家 22，高 42，宽 42"><span style="flex:22">时间 22</span><span class="p" style="flex:22">玩家 22</span><span style="flex:42">高 42</span><span style="flex:42">宽 42</span></div>
- <p class="small">每个注意力头 128 维（共 16 个头，隐藏维 2048，28 层）。玩家的 32 维是从原时间频段的低频端移出来的（沿用 ReRoPE 的做法），高频的时间维以及高、宽维保持不变。32 维对应 16 对旋转，因此“玩家角度空间”（agent-angle space）是 16 维的。<a href="https://arxiv.org/html/2605.28816v1#A4">原文附录 D</a></p>
+ <p class="small">模型有 28 层，每层 16 个注意力头，每个头 128 维。每两维对应一组旋转，因此<a href="https://arxiv.org/html/2605.28816v1#A4">附录 D</a> 的 32 维对应 16 组旋转，代码中的 22 维对应 11 组。复现时需要核对检查点实际采用的配置。</p>
 
-  <h3>结构细节：单纯形顶点 <span class="en">Simplex Rotary Agent Encoding</span></h3>
- <p>每个玩家对应正单纯形（regular simplex）的一个顶点，顶点坐标用作玩家维度的旋转角：任意两个玩家之间等距，编码没有参数，也与玩家编号无关。训练时每一步从 4 个顶点中随机选出 2 个并打乱顺序；推理时启用尚未使用的顶点即可增加玩家。顶点池固定为 4 个，第 5 个玩家需要重新训练；按代码中 22 维的玩家维度计算，两两等距的顶点最多为 11 个，而不是论文按 32 维算出的 17 个。<a href="https://arxiv.org/html/2605.28816v1#S3.SS2">原文 §3.2</a></p>
+  <h3>单纯形玩家编码 <span class="en">Simplex Rotary Agent Encoding</span></h3>
+ <p>正单纯形的任意两个顶点之间距离相等。训练时，模型每一步从 4 个顶点中随机选出 2 个，打乱后分给两名玩家。推理时可以同时使用 4 个顶点。这个设计解决了如何给新玩家编号的问题。四人同时互动时生成质量如何，还要看四人对局的评测。见<a href="https://arxiv.org/html/2605.28816v1#S3.SS2">原文 §3.2</a>。</p>
 
- <h3>结构细节：Hub 注意力与动作注入 <span class="en">Sparse Hub Attention</span></h3>
+ <h3>稀疏 hub 注意力与动作注入 <span class="en">Sparse Hub Attention</span></h3>
  <div class="cards">
-  <div class="card"><h4>序列</h4><p>序列包含 P·T·L 个玩家 token 和 T·K 个 hub token（K = 8，每帧一组；各组使用同一组可学习的初值，输出时丢弃）。</p></div>
-  <div class="card"><h4>掩码</h4><p>同一玩家内部的 token 互相可见；hub 能看到所有玩家，所有玩家也能看到 hub；不同玩家之间互相屏蔽，因此信息要经过“玩家 → hub → 玩家”两跳。在此之上再叠加分块因果掩码。</p></div>
-  <div class="card"><h4>hub 的位置编码</h4><p>hub 使用所在帧的时间相位；玩家、高、宽三段不旋转，因此不偏向任何玩家或位置。</p></div>
-  <div class="card"><h4>动作注入</h4><p>所有玩家共用一个动作编码器，把 23 维键盘和 2 维视角映射到 2048 维；每层在自注意力之前，把它作为偏置加到该玩家该帧的所有 token 上。</p></div>
+  <div class="card"><h4>序列</h4><p>序列包含 P·T·L 个玩家 token 和 T·K 个 hub token（K = 8，每帧一组。各组使用同一组可学习的初值，输出时丢弃）。</p></div>
+  <div class="card"><h4>掩码</h4><p>同一玩家内部的 token 互相可见。hub 能看到所有玩家，所有玩家也能看到 hub。不同玩家之间互相屏蔽，因此信息要经过“玩家 → hub → 玩家”两跳。在此之上再叠加分块因果掩码。</p></div>
+  <div class="card"><h4>hub 的位置编码</h4><p>hub 使用所在帧的时间相位。玩家、高、宽三段不旋转，因此不偏向任何玩家或位置。</p></div>
+  <div class="card"><h4>动作注入</h4><p>所有玩家共用一个动作编码器，把 23 维键盘和 2 维视角映射到 2048 维。每层在自注意力之前，把它作为偏置加到该玩家该帧的所有 token 上。</p></div>
  </div>
- <p class="small">出处：§3.2 式 (4)(5)(11)–(13)（<a href="https://arxiv.org/html/2605.28816v1#S3.SS2">原文</a>）。</p>
+ <p class="small">见 §3.2 式 (4)(5)(11)–(13)（<a href="https://arxiv.org/html/2605.28816v1#S3.SS2">原文</a>）。</p>
 
- <h3>成本</h3>
- <p>所有玩家一起做注意力时，复杂度为 O(P²n²L²)；Hub 注意力的复杂度为 O(P·nL·(nL+nK)) + O(nK·(P·nL+nK))，对人数 P 线性（n 为块内帧数，L 为每帧的 token 数）。</p>
+ <h3>多少人时值得使用稀疏注意力？</h3>
+ <p>设每个视频块有 n 帧，每帧每个视角有 L 个 token，另有 K 个共享 token。P 名玩家直接拼接，注意力的计算量为 O(P²n²L²)。改用 hub 后，每名玩家只读取自己的 nL 个 token 和 nK 个共享 token，后者再读取所有玩家的信息。总计算量为 O(PnL·(nL+nK) + nK·(PnL+nK))。</p>
  <figure><div class="sheet"><img width="728" height="267" src="figs/_old-old_5.png" loading="lazy" decoding="async" alt="Gamma-World 图 3"></div>
-  <figcaption>图 3：红线为所有玩家一起计算注意力，蓝线为 Hub 注意力。2 人时 Hub 反而更慢（170 对 129 ms），8 人时为 246 对 611 ms。<a href="https://arxiv.org/html/2605.28816v1#S4.F3">原文</a></figcaption></figure>
+  <figcaption>图 3　红线为所有玩家一起计算注意力，蓝线为 Hub 注意力。2 人时 Hub 反而更慢（170 对 129 ms），8 人时为 246 对 611 ms。<a href="https://arxiv.org/html/2605.28816v1#S4.F3">原文</a></figcaption></figure>
 
  <h3>评测指标</h3>
  <div class="cards three">
@@ -567,27 +547,24 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
  </div>
  <p class="small">论文没有使用 Solaris 的 VLM 测试，也没有动作跟随或跨视角一致性的指标。</p>
 
- <h3>结果</h3>
+ <h3>画质变化来自哪一步？</h3>
  <figure><div class="sheet"><img width="728" height="143" src="figs/_old-old_6.png" loading="lazy" decoding="async" alt="Gamma-World 表 1"></div>
-  <figcaption>表 1：在 Solaris 的五类场景上比较 FVD / FID。<a href="https://arxiv.org/html/2605.28816v1#S4.T1">原文</a></figcaption></figure>
+  <figcaption>表 1　在 Solaris 的五类场景上比较 FVD / FID。<a href="https://arxiv.org/html/2605.28816v1#S4.T1">原文</a></figcaption></figure>
  <figure><div class="sheet"><img width="728" height="156" src="figs/_old-old_7.png" loading="lazy" decoding="async" alt="Gamma-World 表 2"></div>
-  <figcaption>表 2：在同一设置下逐步加入各项设计，第一行是把各视角拼成一张大图。<a href="https://arxiv.org/html/2605.28816v1#S4.T2">原文</a></figcaption></figure>
- <p>下表各行使用同一套模型，每一行只比上一行多一处改动（FVD 越小越好）：</p>
+  <figcaption>表 2　在同一设置下逐步加入各项设计，第一行是把各视角拼成一张大图。<a href="https://arxiv.org/html/2605.28816v1#S4.T2">原文</a></figcaption></figure>
+ <p>表 2 逐项替换编码和注意力机制。按相邻两行比较，可以区分玩家编码的影响和稀疏注意力的影响。FVD 越低，生成视频的特征分布越接近真实视频。</p>
  <div class="tw"><table class="res stack">
   <thead><tr><th>行</th><th>改动</th><th class="n">FVD</th></tr></thead>
   <tbody>
-   <tr><th>1</th><td>把几个玩家的画面拼成一张大图</td><td class="n">312</td></tr>
-   <tr><th>2</th><td><span class="nw">改为每人一路，</span><span class="nw">排成一条长序列</span></td><td class="n">286</td></tr>
-   <tr><th>3</th><td>再加入表示玩家编号的标签<span class="nw">（类似 Solaris）</span></td><td class="n">256</td></tr>
-   <tr><th>4</th><td><span class="nw">把标签换成单纯形编码</span></td><td class="n">229</td></tr>
-   <tr><th>5</th><td>玩家之间改为经 hub 中转</td><td class="n">223</td></tr>
+   <tr><th>1</th><td>把几个玩家的画面拼成一张大图</td><td class="n">312.4</td></tr>
+   <tr><th>2</th><td><span class="nw">改为每人一路，</span><span class="nw">排成一条长序列</span></td><td class="n">285.6</td></tr>
+   <tr><th>3</th><td>再加入表示玩家编号的标签<span class="nw">（类似 Solaris）</span></td><td class="n">256.3</td></tr>
+   <tr><th>4</th><td><span class="nw">把标签换成单纯形编码</span></td><td class="n">228.5</td></tr>
+   <tr><th>5</th><td>玩家之间改为经 hub 中转</td><td class="n">223.4</td></tr>
   </tbody>
  </table></div>
- <ul>
-  <li>前三处改动都明显提升了画质。</li>
-  <li>最后加入的 Hub 几乎不改变画质，它的作用是在人数较多时节省算力。</li>
-  <li>第 3 行相当于 Solaris 的方法：同等条件下它与完整版只差 256 对 223，远小于表 1 中的差距（表 1 中 Solaris 五类平均为 368）。</li>
- </ul>
+ <p>把玩家嵌入换成单纯形编码，FVD 从 256.3 降至 228.5。再改用 hub，降幅为 5.1。论文没有报告多次训练的方差。相比之下，图 3 的延迟曲线更能说明 hub 的用途。双人时，hub 比密集注意力慢 41 ms。到 8 人时，hub 的延迟只有密集注意力的约四成。</p>
+
  <div class="tw"><table class="res stack">
   <thead><tr><th>对比</th><th>数据</th><th>结论</th></tr></thead>
   <tbody>
@@ -596,401 +573,336 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
   </tbody>
  </table></div>
 
- <h3>分析与局限</h3>
- <div class="cards">
-  <div class="card"><h4>未控制的变量</h4><ul>
-   <li>表 1 中底座、分辨率、数据和训练量都与 Solaris 不同，差距无法归因于玩家编码或 Hub</li>
-   <li>Solaris 使用的是官方权重还是重新训练、测试片段从哪里来、每类有多少段，论文都没有说明</li>
-   <li>主表使用哪个训练阶段的模型，论文没有说明（与附录表 5 的三个版本都对不上）</li>
-   <li>旁证：表 2 中最简单的“拼成大图”版本（FVD 312）已经好于表 1 中的 Solaris（平均 368）</li>
-   <li>Memory、Grounding 上的优势可以直接由窗口长度解释：Solaris 的剧本中转开视线后停留 3 秒，这段时间落在 Gamma-World 约 4.7 秒的窗口以内，却在 Solaris 1.2 秒的窗口以外（推断）</li>
-   <li>动作约有 3 帧的前瞻：整段动作先经过卷积，再插值到 latent 帧，块末帧的动作大半来自下一块（推断，按 <code class="m">action_encoder.py:62-67</code> 计算）</li></ul></div>
-  <div class="card"><h4>相对 Solaris 的改进</h4><ul>
-   <li>平方成本降为线性</li>
-   <li>人数不再固定：单纯形编码使 2 人训练的模型可以直接用于 4 人</li></ul></div>
-  <div class="card"><h4>尚未解决的问题</h4><ul>
-   <li>多人一致性没有定量指标</li>
-   <li>4 人以上没有画质数字，而 Hub 的价值恰恰体现在人数较多时</li>
-   <li>hub 只在 24 帧的窗口内传递信息，没有持久的共享状态</li>
-   <li>没有 3D 几何约束，长时间生成会累积不一致（论文自述）</li>
-   <li>运行 4 人时，玩家数在动作模块和注意力块两处在配置中固定为 2，而公开脚本没有修改这一配置（<code class="m">causal_cosmos.py:1276, 413</code>）</li></ul></div>
-  <div class="card"><h4>可能的改进</h4><ul>
-   <li>用 Solaris 的 VLM 测试评测一致性</li>
-   <li>在同一底座上复现 Solaris 的结构后再做比较</li>
-   <li>采集 4 人数据，做定量评测</li></ul></div>
- </div>
+ <h3>四人生成和八人测速分别验证了什么？</h3>
+ <p>四人样例说明模型能够接受训练时未见过的人数。八人测速说明更长的序列能以较低开销计算。两项实验都没有检查八名玩家能否在同一场景里互相看见、认出彼此并正确响应对方的动作。</p>
+ <p>表 1 与 Solaris 的比较还涉及骨干网络、分辨率、数据和训练预算。即使只采用空间拼接，表 2 的 FVD 也已低于表 1 中 Solaris 五类场景的平均值（约 368）。因此，用表 1 的全部差距估计新结构的贡献会高估证据的强度。表 2 在相同训练设置下的对照更适合回答这个问题。</p>
+ <p class="small">复现时有两处实现细节值得核对。公开脚本中动作模块和注意力块的默认人数为 2（<code class="m">causal_cosmos.py:1276, 413</code>）。动作先经过卷积再插值到潜帧，按感受野推算，块末端可能用到后续约 3 帧的动作（<code class="m">action_encoder.py:62–67</code>）。在线评测应检查这些动作何时可用。</p>
+
 </div></section>
 
 <section id="metaworld" class="paper joint"><div class="wrap">
  <h2><span class="no">4.3</span>MetaWorld</h2>
  <p class="meta">上海交通大学、浙江大学、南洋理工大学 · 2026-06 · <a href="https://arxiv.org/abs/2606.02753">论文</a> · <a href="https://github.com/sjtuplayer/metaworld">代码（只有单人阶段）</a> · 无权重</p>
- <p class="one">MetaWorld 把一段手持视频拆成两个玩家：拍摄者的相机轨迹视为玩家 A，画面中被拍摄的人视为玩家 B。共享的 3D 点云按每人的相机渲染成条件视频，两路共享权重的 14B DiT 在每一层逐帧互相做注意力。实验在真实场景中进行，而不是在游戏中。</p>
+ <p class="one">一段手持录像中其实有两条运动轨迹。镜头在动，镜头前的人也在动。MetaWorld 将相机轨迹当作拍摄者的轨迹，再估计被拍摄者在三维场景中的运动。这样，即使只有一台相机，也能为生成两个人的视角构造训练条件。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
-  <dt>输入</dt><dd>共享的 3D 背景点云、每人整段预先给定的 3D 轨迹，以及每人一张身份参考图；没有键盘鼠标动作，也没有文本</dd>
+  <dt>输入</dt><dd>共享的 3D 背景点云、每人整段预先给定的 3D 轨迹，以及每人一张身份参考图。没有键盘鼠标动作，也没有文本</dd>
   <dt>输出</dt><dd>N 段第一人称视频，每段 81 帧（约 3.2 秒）、480 × 832，一次生成整段</dd>
-  <dt>人数</dt><dd>训练时为 2 路；推理时宣称支持 N 人，但所有表和图都是 2 人</dd>
-  <dt>数据</dt><dd>阶段 1 使用单视角视频，阶段 2 使用“小规模真实多视角视频”；两者的来源、条数和时长都没有说明</dd>
-  <dt>底座</dt><dd>Phantom-Wan2.1 14B（Wan2.1 的主体定制版本）；推理使用 40 步加 CFG，论文没有报告速度</dd>
+  <dt>人数</dt><dd>训练时为 2 路。推理时可按论文设计扩展至 N 人，但所有表和图都是 2 人</dd>
+  <dt>数据</dt><dd>阶段 1 使用单视角视频，阶段 2 使用“小规模真实多视角视频”。两者的来源、条数和时长都没有说明</dd>
+  <dt>底座</dt><dd>Phantom-Wan2.1 14B（Wan2.1 的主体定制版本）。推理使用 40 步加 CFG，论文没有报告速度</dd>
  </dl>
 
- <h3>训练流程与创新</h3>
+ <h3>单目视频能提供哪些监督？</h3>
  <div class="cards three">
-  <div class="card new"><h4>单目世界状态展开<span class="tag">创新</span></h4><p class="en">Monocular World-State Unrolling</p><p>用 MoGe-2 估计相机，用 SAM 2 分割主体，用 Depth Anything 估计深度；主体每帧点云的均值和协方差构成一个 3D 高斯球，逐帧串成轨迹。</p><p class="con"><span class="k">缺点</span>“背景点云加高斯轨迹”的表示与 VerseCrafter 相同，论文没有说明这一点</p></div>
-  <div class="card"><h4>阶段 1　单路生成器</h4><p>条件视频和深度视频经零初始化的网络加到视频 token 上；身份图拼接为额外的一帧。</p><p class="pro"><span class="k">优点</span>只需要单视角数据</p><p class="con"><span class="k">缺点</span>训练步数和样本数没有说明</p></div>
-  <div class="card new"><h4>阶段 2　世界状态对齐<span class="tag">创新</span></h4><p class="en">World-State Alignment</p><p>40 层中的每一层都在自注意力与文本交叉注意力之间插入跨分支注意力：分支 i 的第 f 帧查询分支 j 的第 f 帧，不跨帧；推理时若 N &gt; 2，则改为环形的单向链。</p><p class="con"><span class="k">缺点</span>需要真实多视角视频训练</p></div>
+  <div class="card"><h4>从单目视频恢复轨迹</h4><p>MoGe-2 估计相机参数，SAM 2 分割主体，Depth Anything 估计深度。用每帧主体点云的均值和协方差拟合三维高斯，便能串起被拍摄者的运动轨迹。</p></div>
+  <div class="card"><h4>第一阶段训练单视角模型</h4><p>把共享点云投影到目标相机，得到条件视频和深度视频。经零初始化的分支将它们加到视频 token 上，再把身份参考图拼为额外的一帧。这个阶段可以使用单视角数据。</p></div>
+  <div class="card"><h4>第二阶段对齐两个视角</h4><p>在 40 层网络中逐层加入跨分支注意力，让两路视频在同一时刻交换特征。这一步依赖真实多视角录像。推理时若超过两人，论文提出沿环形连接传递特征。</p></div>
  </div>
  <figure><div class="sheet"><img width="618" height="258" src="figs/MetaWorld-overview.png" loading="lazy" decoding="async" alt="MetaWorld 图 2"></div>
-  <figcaption>图 2：共享 3D 场景按每人的轨迹渲染出条件视频和深度视频，配上他人的身份图，输入共享权重的双分支 DiT；两路共用去噪时间步。<a href="https://arxiv.org/html/2606.02753v1#S3.F2">原文</a></figcaption></figure>
+  <figcaption>图 2　共享 3D 场景按每人的轨迹渲染出条件视频和深度视频，配上他人的身份图，输入共享权重的双分支 DiT。两路共用去噪时间步。<a href="https://arxiv.org/html/2606.02753v1#S3.F2">原文</a></figcaption></figure>
  <div class="cards">
-  <div class="card"><h4>token</h4><p>81 帧压缩为 21 × 60 × 104 的 latent，每帧 30 × 52 = 1,560 个 token；视频加身份帧，每路共 34,320 个 token。条件视频不占用序列长度，而是逐元素加到 token 上。</p></div>
+  <div class="card"><h4>token</h4><p>81 帧压缩为 21 × 60 × 104 的 latent，每帧 30 × 52 = 1,560 个 token。视频加身份帧，每路共 34,320 个 token。条件视频不占用序列长度，而是逐元素加到 token 上。</p></div>
   <div class="card"><h4>位置编码</h4><p>3D RoPE 切分为时间 44、高 42、宽 42（<code class="m">wan/modules/model.py:598-604</code>）。跨分支注意力在同一帧内只剩下 2D 像素位置，没有用到相机位姿。</p></div>
  </div>
 
  <h3>评测与结果</h3>
- <p>指标包括：VBench 的五项单视角画质；跨视角一致性 CVC（两段视频各自重建点云，配准后计算几何 F-score 和颜色相似度，Khora 后来沿用了这一指标）；轨迹一致性（论文没有给出定义）。评测分两种设定：Full-3D 提供多帧聚合的背景点云，Partial-3D 只提供首帧。</p>
+ <p>Full-3D 使用多帧聚合的背景点云，Partial-3D 只使用首帧提供的几何信息。除 VBench 的单视角画质指标外，作者还从两路生成视频分别重建点云，配准后结合几何 F-score 和颜色相似度计算跨视角一致性（CVC）。论文另报轨迹一致性，未给出完整定义。</p>
  <figure><div class="sheet"><img width="609" height="135" src="figs/MetaWorld-tab2_ablation.png" loading="lazy" decoding="async" alt="MetaWorld 表 2"></div>
-  <figcaption>表 2：消融实验，完整模型一行等于表 1 两种设定的平均值。<a href="https://arxiv.org/html/2606.02753v1#S4.T2">原文</a></figcaption></figure>
+  <figcaption>表 2　消融实验，完整模型一行等于表 1 两种设定的平均值。<a href="https://arxiv.org/html/2606.02753v1#S4.T2">原文</a></figcaption></figure>
  <div class="tw"><table class="res stack">
   <thead><tr><th>对比</th><th>数据</th><th>结论</th></tr></thead>
   <tbody>
-   <tr><th>CVC 对 VerseCrafter</th><td>Full-3D 0.845 对 0.721；Partial-3D 0.755 对 0.728</td><td>在更接近实际的 Partial-3D 设定下只领先 0.027，<span class="nw">且没有报告方差</span></td></tr>
-   <tr><th><span class="nw">去掉跨分支注意力</span></th><td>CVC 从 0.800 降到 0.736，<span class="nw">仍保留 92%</span></td><td class="hl">一致性主要来自共享点云输入，跨分支注意力只多贡献 0.06</td></tr>
+   <tr><th>CVC 对 VerseCrafter</th><td>Full-3D 0.845 对 0.721。Partial-3D 0.755 对 0.728</td><td>在更接近实际的 Partial-3D 设定下只领先 0.027，<span class="nw">且没有报告方差</span></td></tr>
+   <tr><th>去掉跨分支注意力</th><td>CVC 从 0.8001 降到 0.7358</td><td>保留相同的几何条件时，跨分支注意力仍带来 0.0643 的差值。</td></tr>
    <tr><th><span class="nw">对 MultiWorld</span></th><td><span class="nw">CVC 0.36、</span><span class="nw">轨迹 0.24</span></td><td>用游戏和机器人权重测试真实场景，<span class="nw">属于域外测试，</span><span class="nw">不能说明结构的优劣</span></td></tr>
   </tbody>
  </table></div>
- <div class="cards">
-  <div class="card"><h4>局限</h4><ul>
-   <li>标题称“从单视角数据扩展”，但负责对齐的模块需要真实多视角视频训练，论文也没有给出数据量曲线</li>
-   <li>论文宣称的身份保真和互相可见性没有对应指标</li>
-   <li>正文与附录给出了两种 CVC 定义；论文没有报告“两段条件视频本身”的 CVC，因此无法判断一致性中有多少只是照搬了条件</li>
-   <li>发布的代码中，训练用的身份图取自同一个目标片段（<code class="m">datasets/single_person.py:249-261</code>）</li></ul></div>
-  <div class="card"><h4>贡献与定位</h4><ul>
-   <li>把拍摄者当作另一个玩家，是低成本构造真实双人数据的方法</li>
-   <li>它本质上是“给定 3D 场景和全程轨迹”的多视角条件生成：没有动作输入、不能流式生成、是 14B 的双向模型，因此不能作为实时世界模型的底座</li></ul></div>
- </div>
+ <h3>共享几何能替代视角间的通信吗？</h3>
+ <p>表 2 中，移除跨分支注意力后，单路视频的背景一致性几乎没有变化，CVC 却下降了。反过来，保留注意力、去掉全局背景建模，CVC 降至 0.5513。这两项消融都说明相应模块有用。由于它们可能相互影响，不能按两项分数的比值分配各自的贡献。</p>
+ <p>还缺一个很有用的参照。直接在两路条件视频上计算 CVC，就能估计生成之前已有多少几何对应关系。若关心身份是否稳定，还要单独检查同一个人在不同视角中是否仍能被认出。公开的单人训练代码从目标片段中取身份图（<code class="m">datasets/single_person.py:249–261</code>），跨片段更换参考图的表现也值得检验。</p>
+ <p>因此，MetaWorld 对真实场景最有启发的部分是数据构造。交互式应用还需解决另一层问题。模型必须在玩家尚未决定下一步动作时，就能生成当前画面。</p>
+
 </div></section>
 
 <section id="mira" class="paper joint"><div class="wrap">
  <h2><span class="no">4.4</span>MIRA</h2>
  <p class="meta">General Intuition、Kyutai、Epic Games · 2026-07 · <a href="https://arxiv.org/abs/2607.05352">论文</a> · <a href="https://github.com/mira-wm/mira">代码</a> · <a href="https://huggingface.co/datasets/kyutai/rocket-science">数据（约 1/5）</a> · 官方无权重</p>
- <p class="one">MIRA 面向 Rocket League 2v2 对局：四个视角的 latent 沿高度方向拼成一张网格，由一个从零训练的 5B DiT 一次去噪整张网格；四名玩家的动作拼成一个条件向量，经 AdaLN 注入。单张 B200 上四个视角一起达到 20 fps。</p>
+ <p class="one">在 Rocket League 的双打比赛里，四名玩家应当同时看见同一只球从球门前飞过。MIRA 把四个视角的潜表示沿高度方向拼接，用一个从零训练的 5B DiT 同时去噪。四名玩家的动作合成一个条件向量，经 AdaLN 注入。单张 B200 可以同时为四个视角生成每秒 20 帧的视频。</p>
 
  <dl class="kv">
-  <dt>编解码器</dt><dd>使用冻结的 DINOv3-L/16 多层特征，加一个线性时空瓶颈（2 × 2 × 2，1024 → 32 通道）；世界模型在 10 Hz、每视角 9 × 16 的 latent 上生成，属于 representation autoencoder 的思路</dd>
-  <dt>训练</dt><dd>先做单人预训练，再在四视角拼接的数据上继续训练；采用扩散强制（每个 latent 帧独立加噪），没有双向老师；少步采样使用渐进式自蒸馏（PSD），没有使用 DMD</dd>
-  <dt>数据</dt><dd>由 4 个 Nexto bot 自对弈采集，在 120 台虚拟机上运行 26 天，共 12,454 小时；包含四视角同步画面、9 键动作和 120 Hz 物理状态（物理状态只用于评测）</dd>
-  <dt>结构</dt><dd>每帧 4 × 144 = 576 个 token；空间注意力跨越四个视角，时间注意力只沿时间轴进行；轴向 2D RoPE 的前 64 维编码行、后 64 维编码列。记忆只有 2–4 秒的滚动窗口</dd>
+  <dt>编解码器</dt><dd>使用冻结的 DINOv3-L/16 多层特征，加一个线性时空瓶颈（2 × 2 × 2，1024 → 32 通道）。世界模型在 10 Hz、每视角 9 × 16 的 latent 上生成，属于 representation autoencoder 的思路</dd>
+  <dt>训练</dt><dd>先做单人预训练，再在四视角拼接的数据上继续训练。采用扩散强制（每个 latent 帧独立加噪），没有双向教师。少步采样使用渐进式自蒸馏（PSD），没有使用 DMD</dd>
+  <dt>数据</dt><dd>由 4 个 Nexto bot 自对弈采集，在 120 台虚拟机上运行 26 天，共 12,454 小时。包含四视角同步画面、9 键动作和 120 Hz 物理状态（物理状态只用于评测）</dd>
+  <dt>结构</dt><dd>每帧 4 × 144 = 576 个 token。空间注意力跨越四个视角，时间注意力只沿时间轴进行。轴向 2D RoPE 的前 64 维编码行、后 64 维编码列。记忆只有 2–4 秒的滚动窗口</dd>
  </dl>
  <figure><div class="sheet"><img width="711" height="543" src="figs/MIRA-wm_arch.png" loading="lazy" decoding="async" alt="MIRA 图 4"></div>
-  <figcaption>图 4：四个视角拼成一个联合 latent，每帧独立采样流时间；每个块依次为空间注意力、时间注意力和 AdaLN 调制的 SwiGLU。<a href="https://arxiv.org/pdf/2607.05352v2#page=12">原文 p.12</a></figcaption></figure>
- <div class="cards">
-  <div class="card"><h4>证据较充分的结论（均在 1B 单人模型上）</h4><ul>
-   <li>在潜空间训练与直接在像素空间训练相比，gFID 为 10.7 对 104.9（表 2）</li>
-   <li>冻结 DINOv3 与从零学习编解码器相比，gFID 为 10.7 对 22.5，5 分钟内的漂移小 1.3–1.7 倍（表 3、图 7）</li>
-   <li>扩散强制与教师强制相比为 10.7 对 32.5（表 8），但两者每步监督的帧数相差约 40 倍</li></ul></div>
-  <div class="card"><h4>局限</h4><ul>
-   <li>演示用的 5B 四人模型几乎没有评测：跨视角一致性没有任何数字，多人设置只评了一个视角的 gFID</li>
-   <li>图 17 展示的跨视角注意力可能只是“同一列”的位置偏置，因为四个视角同一列的 RoPE 编码完全相同（推断）</li>
-   <li>代码中有论文没有写的“干净上一帧”输入通道（<code class="m">diffusion_transformer.py:150</code>），发布后模型结构或训练设置又改过四次</li>
-   <li>人数固定为 4（4 个玩家嵌入、<code class="m">Linear(4d → d)</code>），空间注意力的成本随人数平方增长</li></ul></div>
- </div>
+  <figcaption>图 4　四个视角拼成一个联合 latent，每帧独立采样流时间。每个块依次为空间注意力、时间注意力和 AdaLN 调制的 SwiGLU。<a href="https://arxiv.org/pdf/2607.05352v2#page=12">原文 p.12</a></figcaption></figure>
+ <h3>单人实验能解释四人模型的哪些表现？</h3>
+ <p>论文中较充分的对照来自 1B 单人模型。直接预测像素时 gFID 为 104.9，改在潜空间预测后为 10.7（表 2）。从零训练编解码器时为 22.5，使用冻结的 DINOv3 特征时为 10.7（表 3）。这两组结果支持了压缩视觉表示的选择。</p>
+ <p>表 8 中，Diffusion Forcing 和教师强制的 gFID 分别为 10.7 和 32.5。两组每步受到监督的帧数相差约 40 倍，训练信号的数量也可能影响结果。图 7 的五分钟测试同样使用单人模型，衡量的是画质随时间的变化。</p>
+ <p><b>回到四人比赛，最值得测的是球的位置。</b>现有多人实验只从一个视角计算 gFID。可以利用数据里的 120 Hz 物理状态，筛出射门、反弹和遮挡片段，分别检查四路视频中的球是否在同一时刻越过球门线。这样才把四路同步生成和四路共同描述一场比赛联系起来。</p>
+ <p class="small">公开实现使用 4 个玩家嵌入和固定的 <code class="m">Linear(4d → d)</code> 动作投影。另有一个输入通道读取未加噪的上一帧（<code class="m">diffusion_transformer.py:150</code>）。改变人数或重现实验时需核对这两处配置。</p>
+
 </div></section>
 
 <section id="worldweaver" class="paper joint"><div class="wrap">
  <h2><span class="no">4.5</span>WorldWeaver</h2>
  <p class="meta">UCLA、Adobe Research · 2026-07 · <a href="https://arxiv.org/abs/2607.21594">论文</a> · <a href="https://vail.cs.ucla.edu/worldweaver/">项目页</a> · 代码仓库只有 README，无权重</p>
- <p class="one">WorldWeaver 在 Solaris 的全注意力结构上加入 256 个两人共享的“世界状态寄存器”token：每生成一个潜帧就刷新一次，作为下一帧的条件，把 1.2 秒窗口以外的信息传递下去。训练时用玩家状态、鸟瞰图和场景文本三路特权信号监督寄存器。</p>
+ <p class="one">回到 Minecraft。甲转身后，乙刚放下的方块很快就会离开 Solaris 的 1.2 秒窗口。WorldWeaver 在两个视角之间保留 256 个共享的世界状态寄存器，每生成一个潜帧就更新一次。即使原始画面已经移出窗口，寄存器仍能把其中的信息传给下一帧。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
-  <dt>输入</dt><dd>两人的首帧和每人整段动作（与 Solaris 相同：23 个按键加 2 维视角）</dd>
-  <dt>输出</dt><dd>两人各自的第一人称视频；寄存器的解码头只在训练时使用</dd>
-  <dt>数据</dt><dd>用 SolarisEngine 自采约 126 小时的双人录像，832 × 480、20 fps；另外记录每人的位置、速度和朝向，一台固定俯视相机的画面，以及由 Qwen2.5-VL-72B 每 4 帧写一段的场景文本</dd>
-  <dt>底座</dt><dd>Solaris 的权重（附录写的是双向检查点，正文写的是单人模型，两处说法矛盾）；全文没有给出速度和硬件</dd>
+  <dt>输入</dt><dd>两人的首帧和每人整段动作（与 Solaris 相同，含 23 个按键和 2 维视角变化）</dd>
+  <dt>输出</dt><dd>两人各自的第一人称视频。寄存器的解码头只在训练时使用</dd>
+  <dt>数据</dt><dd>用 SolarisEngine 自采约 126 小时的双人录像，832 × 480、20 fps。另外记录每人的位置、速度和朝向，一台固定俯视相机的画面，以及由 Qwen2.5-VL-72B 每 4 帧写一段的场景文本</dd>
+  <dt>底座</dt><dd>Solaris 的权重（附录写的是双向检查点，正文写的是单人模型，两处说法矛盾）。全文没有给出速度和硬件</dd>
  </dl>
 
- <h3>训练流程与创新</h3>
+ <h3>寄存器怎样保留过去的信息？</h3>
  <div class="cards three">
-  <div class="card"><h4>1　双向老师</h4><p>使用密集注意力（Dense）、不带寄存器，在新数据上继续训练 12 万步</p><p class="pro"><span class="k">优点</span>直接继承 Solaris 的模型</p><p class="con"><span class="k">缺点</span>关于训练起点的说法前后矛盾</p></div>
-  <div class="card"><h4>2　因果学生 + 寄存器</h4><p>采用扩散强制、块因果和 6 个潜帧的滑动窗口；先不带寄存器训练 6 万步，再加入寄存器、MoT 和三个解码头训练 2 万步</p><p class="pro"><span class="k">优点</span>窗口外的信息有了传递通道</p><p class="con"><span class="k">缺点</span>表 6 与附录给出的步数不一致</p></div>
-  <div class="card"><h4>3　Self Forcing + DMD</h4><p>帧和寄存器一起由模型自行展开；1500 步后冻结视觉分支，只训练寄存器分支</p><p class="pro"><span class="k">优点</span>冻结后训练稳定</p><p class="con"><span class="k">缺点</span>不冻结时，平均 VLM 分数从 63.8 跌到约 22</p></div>
+  <div class="card"><h4>1　训练双向教师</h4><p>沿用 Solaris 的密集注意力，在新采集的数据上继续训练 12 万步。教师模型中没有寄存器。</p></div>
+  <div class="card"><h4>2　给学生加入寄存器</h4><p>先按块因果方式训练 6 万步，窗口仍为 6 个潜帧。加入寄存器、MoT 和三个解码头后再训练 2 万步。这里沿用附录的步数，表 6 另有记载。</p></div>
+  <div class="card"><h4>3　联合生成帧和寄存器</h4><p>Self Forcing 阶段进行到 1,500 步后，冻结视觉分支，继续训练寄存器。若持续更新整个模型，平均 VLM 分数从 63.8 降到约 22。</p></div>
  </div>
  <div class="cards">
-  <div class="card new"><h4>世界状态寄存器<span class="tag">创新</span></h4><p class="en">World State Registers</p><p>序列按 [x<sub>0</sub>, r<sub>0</sub>, x<sub>1</sub>, r<sub>1</sub>, …] 交错排列：帧只看窗口内的 6 个潜帧和最新一组寄存器，寄存器看窗口内的帧和上一组寄存器。缓存只保留 [r<sub>0</sub>, r<sub>i</sub>]</p></div>
-  <div class="card new"><h4>寄存器专用分支<span class="tag">创新</span></h4><p class="en">Mixture-of-Transformers (MoT)</p><p>寄存器 token 使用自己的一套投影、FFN、条件调制和归一化，注意力则在整条交错序列上联合计算；总参数量约翻倍（推断）</p></div>
+  <div class="card new"><h4>世界状态寄存器</h4><p class="en">World State Registers</p><p>序列按 [x<sub>0</sub>, r<sub>0</sub>, x<sub>1</sub>, r<sub>1</sub>, …] 交错排列。每帧只看窗口内的 6 个潜帧和最新一组寄存器，寄存器看窗口内的帧和上一组寄存器。缓存只保留 [r<sub>0</sub>, r<sub>i</sub>]</p></div>
+  <div class="card new"><h4>寄存器专用分支</h4><p class="en">Mixture-of-Transformers (MoT)</p><p>寄存器 token 使用自己的一套投影、FFN、条件调制和归一化，注意力则在整条交错序列上联合计算。按独立投影层和 FFN 估算，参数量约为原来的两倍</p></div>
  </div>
  <figure><div class="sheet"><img width="613" height="405" src="figs/WorldWeaver-overview.png" loading="lazy" decoding="async" alt="WorldWeaver 图 2"></div>
-  <figcaption>图 2：(B) 每个潜帧提交一组新寄存器并删除旧的；(C) 帧与寄存器交错的因果掩码；(D) 三个只在训练时使用的解码头。<a href="https://arxiv.org/html/2607.21594v1#S3.F2">原文</a></figcaption></figure>
- <p class="small">256 个寄存器分成 64 / 64 / 128 三组，分别由玩家状态（MSE）、鸟瞰图（DINOv2 特征的 1 − 余弦相似度）和场景文本（冻结 Llama-3.2-1B 的交叉熵）三个解码头读取；推理时三个解码头全部丢弃。出处：附录 B.1（<a href="https://arxiv.org/html/2607.21594v1#A2">原文</a>）。</p>
+  <figcaption>图 2　(B) 每个潜帧提交一组新寄存器并删除旧的。(C) 帧与寄存器交错的因果掩码。(D) 三个只在训练时使用的解码头。<a href="https://arxiv.org/html/2607.21594v1#S3.F2">原文</a></figcaption></figure>
+ <p class="small">256 个寄存器分成 64 / 64 / 128 三组，分别由玩家状态（MSE）、鸟瞰图（DINOv2 特征的 1 − 余弦相似度）和场景文本（冻结 Llama-3.2-1B 的交叉熵）三个解码头读取。推理时三个解码头全部丢弃。见附录 B.1（<a href="https://arxiv.org/html/2607.21594v1#A2">原文</a>）。</p>
 
  <h3>评测与结果</h3>
- <p>评测直接沿用 Solaris 的五类 VLM 测试和 FID，并合成一个 World Score = 平均 VLM ÷ 平均 FID × 100。每类 32 或 64 段，只评一次。</p>
+ <p>WorldWeaver 沿用 Solaris 的五类问答和 FID。综合指标 World Score 将平均 VLM 分数除以平均 FID，再乘以 100。因此，画质提高也可能推高总分。要判断寄存器是否增强了记忆，还得回到各项问答。</p>
  <figure><div class="sheet"><img width="600" height="122" src="figs/WorldWeaver-tab2_supervision.png" loading="lazy" decoding="async" alt="WorldWeaver 表 2"></div>
-  <figcaption>表 2：监督信号消融。<a href="https://arxiv.org/html/2607.21594v1#S4.T2">原文</a></figcaption></figure>
+  <figcaption>表 2　监督信号消融。<a href="https://arxiv.org/html/2607.21594v1#S4.T2">原文</a></figcaption></figure>
  <div class="tw"><table class="res stack">
   <thead><tr><th>结论</th><th>数据</th><th>判断</th></tr></thead>
   <tbody>
-   <tr><th>与重训的 Solaris 相比</th><td>World Score 81.0 → 105.1；Consistency +12/64 段，<span class="nw">Building +6/32</span></td><td>只有 Consistency 超过显著性阈值<span class="nw">（p ≈ 0.04，</span><span class="nw">本文计算）</span></td></tr>
-   <tr><th>与官方 Solaris 数字相比</th><td>Consistency 只高 5.2 分<span class="nw">（官方 ±7.1）</span>；重训基线恰好在这两项上比官方结果差得最多</td><td>提升幅度被偏弱的基线放大</td></tr>
-   <tr><th><span class="nw">不加监督的寄存器</span></th><td><span class="nw">81.0 → 93.8</span><span class="nw">（MoT）</span><span class="nw">/ 95.5</span><span class="nw">（Dense）</span></td><td class="hl"><span class="nw">全文最干净的增益，</span><span class="nw">不需要任何特权标注</span></td></tr>
-   <tr><th><span class="nw">三路监督</span></th><td><span class="nw">三路合用为 105.1，</span>但逐类 VLM 分数不如单用鸟瞰图或文本；单用玩家状态为 88.1，<span class="nw">低于不加监督</span></td><td>合用时的领先全部来自 FID 低约 2 分</td></tr>
+   <tr><th>与重训的 Solaris 比较</th><td>World Score 从 81.0 升至 105.1。Consistency 约多通过 12/64 段，Building 约多通过 6/32 段。</td><td>两项都有改善。没有逐片段的配对结果，难以精确估计差异的不确定性。</td></tr>
+   <tr><th>与原版 Solaris 比较</th><td>Consistency 为 76.6%，原文为 71.4%，重训版本为 57.8%。</td><td>更换参照后，差距从 18.8 个百分点缩小到 5.2 个百分点。</td></tr>
+   <tr><th>只引入寄存器</th><td>World Score 从 81.0 升至 93.8（MoT）或 95.5（Dense）。</td><td>即使去掉额外的状态、鸟瞰图和文本监督，寄存器仍有收益。</td></tr>
+   <tr><th>三种监督合用</th><td>总分为 105.1，Memory 通过率为 46.9%。仅用寄存器时，Memory 为 62.5%。</td><td>总分最高的配置在记忆任务上仍落后于只用寄存器的配置。</td></tr>
   </tbody>
  </table></div>
- <div class="cards">
-  <div class="card"><h4>局限</h4><ul>
-   <li>表 1 中 Frame concat 一行与 Solaris 表 2 的对应一行逐位相同，数字直接取自 Solaris 论文</li>
-   <li>场景文本由 VLM 在看过真实操作后撰写，内容恰好是评测要问的两人相对关系</li>
-   <li>标题强调 Streaming，但没有给出任何帧率、延迟或显存数字</li>
-   <li>主表使用的是哪一步的权重没有说明，图 4 中也没有任何一个点与主表数字吻合</li></ul></div>
-  <div class="card"><h4>可借鉴之处</h4><ul>
-   <li>共享寄存器 token 是联合生成中补充长时记忆成本最低的办法，可以直接加到 Solaris 上</li>
-   <li>不加监督的版本不需要任何标注，收益已占总增益的一半，适合优先复现</li></ul></div>
- </div>
+ <p>如果研究目标是让甲记住乙放下的方块，我会先复现只加寄存器的版本。它不需要额外的俯视相机和场景描述，适合用来检验记忆本身的作用。固定模型和训练预算，逐渐延长甲离开现场的时间，就能观察寄存器的收益是否主要出现在 1.2 秒窗口之外。</p>
+ <p class="small">三种监督包含由视觉语言模型根据真实录像生成的场景描述，其中直接涉及玩家的相对位置。论文未给出完整推理速度、显存和主表对应的训练步数，流式运行的额外成本仍需实测。</p>
+
 </div></section>
 
 <section id="dist" class="route dist"><div class="wrap">
  <h2>5　分布式生成</h2>
- <p class="one">分布式生成为每个玩家单独运行一路前向，只生成该玩家自己的画面，网络内部不在玩家之间交换激活。玩家之间交换的是一份“状态”，每个玩家按自己的相机把它转换为生成条件。各篇的差别在于状态是什么、存放在哪里、由谁推进。</p>
+ <p class="one">如果把乙放下的方块写进一份共享地图，甲转身时就可以直接查询它。这样，两个视角可以分别生成。难点也随之改变。谁来更新地图？更新后多久能传给甲？如果乙后来挖掉了石头，怎么避免甲从一段旧录像里又把它找回来？</p>
  <div class="tw"><table class="stack wide">
   <thead><tr><th>子路线</th><th>论文</th><th><span class="nw">共享的状态</span></th><th><span class="nw">状态由谁推进</span></th><th><span class="nw">如何输入生成器</span></th></tr></thead>
   <tbody>
    <tr><th><span class="nw">中心 · 隐状态快照</span></th><td><span class="nw">MultiWorld</span></td><td>冻结的 VGGT 从各视角当前帧压缩出的 261 个 token</td><td><span class="nw">每块</span><span class="nw">（81 帧）</span><span class="nw">开头重新计算一次</span></td><td><span class="nw">交叉注意力</span></td></tr>
-   <tr><th><span class="nw">中心 · 地图 + 位姿</span></th><td><span class="nw">MultiGen、</span><span class="nw">Khora</span></td><td><span class="nw">2D 线框 + 位姿；</span>mesh + 外观记忆 + 实体表</td><td><span class="nw">学习得到的位姿推进器</span>（MultiGen 读取 UNet 特征；Khora 使用运动学加学习残差）</td><td>按相机投影为视差图或条件图，<span class="nw">拼接到输入中</span></td></tr>
-   <tr><th><span class="nw">中心 · 游戏状态</span></th><td><span class="nw">MASS、</span><span class="nw">Agora-1</span></td><td>格式由 schema 固定的符号状态；<span class="nw">游戏内部状态</span><span class="nw">（血量、位置）</span></td><td>Transformer 逐 token 预测；读取渲染器特征的动力学头</td><td><span class="nw">投影张量；</span><span class="nw">以状态为条件的 DiT</span></td></tr>
+   <tr><th>地图与位姿</th><td>MultiGen</td><td>二维线框地图和玩家位姿</td><td>动力学模块读取 UNet 特征，逐帧估计位姿增量</td><td>将一维视差图拼接到输入</td></tr>
+   <tr><th>三维共享场景</th><td>Khora</td><td>网格、外观记忆和实体表</td><td>运动学模型预测位姿，再用学习到的残差校正</td><td>按当前相机投影为场景图和实体图</td></tr>
+   <tr><th>符号状态</th><td>MASS</td><td>有类型约束的实体和属性</td><td>Transformer 逐 token 预测下一步状态</td><td>将局部状态投影成张量</td></tr>
+   <tr><th>游戏状态</th><td>Agora-1</td><td>血量、位置等游戏变量</td><td>动力学头结合动作和渲染器特征预测移动与命中</td><td>DiT 根据更新后的状态渲染</td></tr>
    <tr><th><span class="nw">去中心化</span></th><td><span class="nw">WorldCast</span></td><td>玩家状态与场景记忆条目，<span class="nw">点对点广播</span></td><td>每个客户端从自己生成的画面估计自己的位置</td><td><span class="nw">相机对齐的状态场，</span>加在第 2 个 DiT 块之后</td></tr>
   </tbody>
  </table></div>
- <div class="cards three">
-  <div class="card"><h4>共同优势</h4><p>每个玩家使用一张卡，每张卡的成本不随人数增长；训练样本可以只包含一个玩家（MultiGen、Khora、WorldCast）；增加玩家不需要重新训练；玩家互相看不见时，状态依然存在。</p></div>
-  <div class="card"><h4>共同代价</h4><p>一致性取决于状态是否准确：Khora 清空他人状态后，动作一致性 F1 从 0.90 降到 0.0087。这条路线需要特权信息（位置、地图几何、游戏内部状态），迁移到新环境较难。</p></div>
-  <div class="card"><h4>尚未解决</h4><p>负责推进状态的模块会漂移：WorldCast 闭环运行一分钟后位置偏离 2.6 个身位（身位为玩家身体宽度，32 个游戏单位，约 0.61 米），MASS 在 5–15 秒后与真值分叉。块内不交换信息也有代价：MultiWorld 在机器人任务上的 RPE 为 1.52，联合生成为 0.82。</p></div>
- </div>
+ <p>这些方法共享的内容差别很大。地图适合保存墙壁的位置，实体表适合记录玩家的运动，视频记忆还能保留外观。哪一种最合适，取决于场景里会发生什么变化，以及模型能从哪里得到更新状态所需的信息。</p>
+
 </div></section>
 
 <section id="multigen" class="paper dist"><div class="wrap">
  <h2><span class="no">5.1</span>MultiGen</h2>
  <p class="meta">斯坦福、Google · 2026-03 · <a href="https://arxiv.org/abs/2603.06679">论文</a> · <a href="https://ryanpo.com/multigen">项目页</a> · 无代码、权重</p>
- <p class="one">MultiGen 把 GameNGen 的“帧即状态”改成由“2D 线框地图 + 所有玩家位姿”构成的外部记忆。每个玩家使用一份 UNet 副本，读取同一份记忆，各自生成下一帧；训练只用单视角数据。</p>
+ <p class="one">在 Doom 里走过一个拐角后，刚才那条走廊很快就会离开视频窗口。MultiGen 把关卡的二维线框地图保存在窗口之外，再记录所有玩家的位姿。每个玩家用自己的相机查询这份地图，因此同一个单视角生成器可以用于一场多人对局。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
-  <dt>输入</dt><dd>每个玩家每步输入最近 L 帧画面、当前动作，以及按自己的位姿对地图做光线投射（ray-tracing）得到的 1D 视差；多人时还加入“从该位姿可以看见的其他玩家”（论文没有说明编码方式）</dd>
+  <dt>输入</dt><dd>每个玩家每步输入最近 L 帧画面、当前动作，以及按自己的位姿对地图做光线投射（ray-tracing）得到的 1D 视差。多人时还加入“从该位姿可以看见的其他玩家”（论文没有说明编码方式）</dd>
   <dt>输出</dt><dd>下一帧画面和位姿增量</dd>
-  <dt>环境与数据</dt><dd>Doom（ViZDoom）。关卡设计实验使用 100 张程序生成的地图，共 1000 万帧以上；多人实验只用 1 张地图，进行 1 个 bot 对 4 个 bot 的死斗，同样有 1000 万帧以上，只保存主视角画面</dd>
-  <dt>底座</dt><dd>“沿用 GameNGen”的 UNet 图像扩散模型，逐帧生成，不是视频 DiT；论文没有给出底座名称、分辨率和参数量</dd>
+  <dt>环境与数据</dt><dd>Doom（ViZDoom）。关卡设计实验使用 100 张程序生成的地图，共 1000 万帧以上。多人实验只用 1 张地图，进行 1 个 bot 对 4 个 bot 的死斗，同样有 1000 万帧以上，只保存主视角画面</dd>
+  <dt>底座</dt><dd>沿用 GameNGen 的 UNet 图像扩散架构，逐帧去噪。论文未披露具体检查点、分辨率和参数量</dd>
   <dt>速度</dt><dd>每人一张 A100，约 20 FPS</dd>
  </dl>
 
- <h3>训练流程与创新</h3>
+ <h3>从地图读取视差，用画面更新位姿</h3>
  <div class="cards">
-  <div class="card"><h4>观测模块</h4><p>UNet 的输入按通道拼接 [加噪目标帧 ; L 帧上下文 ; 视差图]，动作嵌入经 cross-attention 注入；训练时给上下文加随机噪声</p><p class="pro"><span class="k">优点</span>只用单视角数据就能训练</p><p class="con"><span class="k">缺点</span>没有双向老师、因果学生和蒸馏这条流程，训练步数和训练量也没有说明</p></div>
-  <div class="card"><h4>动力学模块</h4><p>一个小型 Transformer 编码器，输入位姿、动作、视差和 UNet 中间特征，输出位姿增量（损失为平移 ℓ2 加包裹角误差）</p><p class="pro"><span class="k">优点</span>状态是显式的，可以编辑</p><p class="con"><span class="k">缺点</span>位姿由生成画面的特征推出，不做碰撞检测，理论上可能穿墙</p></div>
-  <div class="card new"><h4>外部记忆<span class="tag">创新</span></h4><p class="en">Explicit External Memory</p><p>状态 S<sub>t</sub> = (地图 M, 位姿 p<sub>t</sub>, L 帧画面)；地图在整局中不变，因此不会滑出上下文（式 3 → 式 5）</p></div>
-  <div class="card new"><h4>共享记忆的多人生成<span class="tag">创新</span></h4><p class="en">Shared Memory for Multiplayer Roll-outs</p><p>所有玩家读写同一份记忆；每帧等所有玩家生成完毕后统一更新；死亡和重生分别对应从记忆中删除位姿和重新加回位姿</p></div>
+  <div class="card"><h4>观测模型</h4><p>UNet 将加噪的目标帧、最近 L 帧和视差图沿通道拼接，再通过交叉注意力读取动作。训练时给历史帧加入随机噪声，训练数据只需保存主视角。</p></div>
+  <div class="card"><h4>位姿预测</h4><p>小型 Transformer 读取位姿、动作、视差和 UNet 的中间特征，预测平移量和转角。损失包含平移的 ℓ₂ 误差和考虑角度周期性的旋转误差。论文未描述显式碰撞检测。</p></div>
+  <div class="card new"><h4>外部记忆</h4><p class="en">Explicit External Memory</p><p>状态 S<sub>t</sub> = (地图 M, 位姿 p<sub>t</sub>, L 帧画面)。地图在整局中不变，因此不会滑出上下文（式 3 → 式 5）</p></div>
+  <div class="card new"><h4>共享记忆的多人生成</h4><p class="en">Shared Memory for Multiplayer Roll-outs</p><p>所有玩家读写同一份记忆。每帧等所有玩家生成完毕后统一更新。死亡和重生分别对应从记忆中删除位姿和重新加回位姿</p></div>
  </div>
  <figure><div class="sheet"><img width="459" height="189" src="figs/MultiGen-fig2_overview.png" loading="lazy" decoding="async" alt="MultiGen 图 2"></div>
-  <figcaption>图 2：左侧的线框地图和玩家位姿构成外部记忆；视差、上下文和加噪帧拼接后输入 UNet，UNet 特征再送入动力学模块推进位姿。<a href="https://arxiv.org/html/2603.06679v2#S3.F2">原文</a></figcaption></figure>
- <p class="small">结构中没有任何跨视角注意力，也没有玩家身份编码；玩家自己的位置不直接输入 UNet，只通过视差间接进入。命中和死亡由谁判定，论文没有说明，动力学模块只输出位姿。</p>
+  <figcaption>图 2　左侧的线框地图和玩家位姿构成外部记忆。视差、上下文和加噪帧拼接后输入 UNet，UNet 特征再送入动力学模块推进位姿。<a href="https://arxiv.org/html/2603.06679v2#S3.F2">原文</a></figcaption></figure>
+ <p class="small">结构中没有任何跨视角注意力，也没有玩家身份编码。玩家自己的位置不直接输入 UNet，只通过视差间接进入。命中和死亡由谁判定，论文没有说明，动力学模块只输出位姿。</p>
 
  <h3>评测与结果</h3>
  <div class="cards">
   <div class="card"><h4>关卡保真<small>表 1</small></h4><p class="scn">相同首帧、相同动作，自回归生成 256 步</p><p>与模拟器的真实画面比较 SSIM / PSNR / LPIPS，分 1–128、128–256 两段统计</p></div>
-  <div class="card"><h4>对手出现<small>表 2，2 人</small></h4><p class="scn">由 VLM 判断生成帧和真实帧中是否有对手</p><p>报告准确率、精确率和召回率；只判断对手是否出现，不判断位置</p></div>
+  <div class="card"><h4>对手出现<small>表 2，2 人</small></h4><p class="scn">由 VLM 判断生成帧和真实帧中是否有对手</p><p>报告准确率、精确率和召回率。只判断对手是否出现，不判断位置</p></div>
  </div>
  <div class="tw"><table class="res stack">
   <thead><tr><th>结论</th><th>数据</th><th>判断</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">漂移更慢</span></th><td>前后两段之间 PSNR 下降 1.47 dB，GameNGen 下降 2.90、IP-Adapter 下降 3.11</td><td class="hl">地图锚定使长时退化减慢约一半，这是外部记忆有效的主要证据</td></tr>
-   <tr><th><span class="nw">前 128 步</span></th><td>三项指标都没有取得第一<span class="nw">（IP-Adapter、</span><span class="nw">GameNGen 领先）</span></td><td>短时间内没有画质收益，与表 1 标题“consistently outperforms”的说法矛盾</td></tr>
-   <tr><th><span class="nw">对手出现</span></th><td><span class="nw">准确率 75.4%、</span><span class="nw">召回率 65.1%，</span><span class="nw">分屏基线为 65.3%、</span><span class="nw">44.6%</span></td><td><span class="nw">漏画对手的情况更少；</span>但真实帧中约 56% 有对手，始终回答“有”也能得到约 56% 的准确率<span class="nw">（由表 2 反推，</span><span class="nw">推断）</span></td></tr>
-   <tr><th>人数</th><td><span class="nw">定量结果只有 2 人；</span><span class="nw">3 人只有一帧截图，</span>4 人只有一段延时视频</td><td>“任意人数”的说法没有数字支撑</td></tr>
+   <tr><th>后半段画质</th><td>前后两个窗口的 PSNR 相差 1.47 dB。GameNGen 下降 2.90 dB，IP-Adapter 下降 3.11 dB。</td><td>MultiGen 的画质随时间下降得更慢。</td></tr>
+   <tr><th>前 128 步</th><td>IP-Adapter 或 GameNGen 在三项指标上分别领先。</td><td>地图的优势主要出现在较长的生成序列中。</td></tr>
+   <tr><th>对手是否出现</th><td>准确率为 75.4%，召回率为 65.1%。分屏基线分别为 65.3% 和 44.6%。</td><td>遗漏对手的次数减少了。即便把人画在错误的位置，仍有可能答对。</td></tr>
+   <tr><th>测试人数</th><td>双人实验报告了定量结果，三人和四人分别提供截图和延时视频。</td><td>更大规模下的对手召回率仍未知。</td></tr>
   </tbody>
  </table></div>
  <figure><div class="sheet"><img width="726" height="222" src="figs/MultiGen-tab2_multiplayer_presence.png" loading="lazy" decoding="async" alt="MultiGen 表 2"></div>
-  <figcaption>表 2：2 人设置下的对手出现准确率。<a href="https://arxiv.org/html/2603.06679v2#S5.T2">原文</a></figcaption></figure>
+  <figcaption>表 2　2 人设置下的对手出现准确率。<a href="https://arxiv.org/html/2603.06679v2#S5.T2">原文</a></figcaption></figure>
 
- <div class="cards">
-  <div class="card"><h4>局限</h4><ul>
-   <li>“可编辑”和“多人”两项能力从未同时测试：多人模型只在 1 张地图上训练和评测</li>
-   <li>从 v1 到 v2，同一窗口的 SSIM 整体平移约 0.05，是方法之间差距的 4–18 倍，且没有报告方差</li>
-   <li>图 4 第一组画面中死亡的是 Player 1，图注写反了</li>
-   <li>核心设计只对上下文长度 L 做了消融</li></ul></div>
-  <div class="card"><h4>可借鉴之处</h4><ul>
-   <li>接口设计：把世界状态外置成低维的共享状态，每人一路渲染，用单视角数据训练，成本随人数线性增长</li>
-   <li>1D 视差依赖 Doom 的 2.5D 结构，迁移到 3D 游戏需要重新设计状态的读出方式</li>
-   <li>没有公开代码和权重，不能作为微调底座</li></ul></div>
- </div>
+ <p>地图是否可编辑、多人能否同步，是两个分别评测的问题。关卡实验覆盖 100 张地图，多人实验只使用其中一种场景。要检验两项能力能否同时成立，可以在双人对局中改变一面墙的位置，观察两路画面是否同时改变了遮挡关系。迁移到有多层楼面和垂直遮挡的三维游戏，还要重新设计一维视差的表示。</p>
+ <p class="small">论文 v1 与 v2 在同一评测窗口报告的 SSIM 相差约 0.05，超过部分方法间的差距。本文采用 v2。官方未提供代码和权重。</p>
+
 </div></section>
 
 <section id="multiworld" class="paper dist"><div class="wrap">
  <h2><span class="no">5.2</span>MultiWorld</h2>
  <p class="meta">香港大学、Sreal AI · 2026-04 · <a href="https://arxiv.org/abs/2604.18564">论文</a> · <a href="https://github.com/CIntellifusion/MultiWorld">代码</a> · <a href="https://huggingface.co/Haoyuwu/MultiWorldCheckpoint">权重</a></p>
- <p class="one">MultiWorld 让每个视角单独经过一次 Wan2.2-5B，块内各视角互相看不到。跨视角的信息只有两条通道：所有人的动作汇成每帧 1 个 token，广播给每个视角；每块开头用冻结的 VGGT 把各视角的当前帧压缩成 261 个全局状态 token。</p>
+ <p class="one">如果既没有引擎提供的位姿，也没有现成地图，多个视角还能分别生成吗？MultiWorld 用冻结的 VGGT 将各视角的当前画面编码为 261 个共享 token，作为下一段视频的起点。每个视角都能读取所有人的动作，但要等这一段生成结束，才有机会看到其他视角的新画面。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
   <dt>输入</dt><dd>每个视角的首帧、所有玩家的逐帧动作，以及所有视角的当前帧（供全局状态编码器使用）</dd>
   <dt>输出</dt><dd>每个视角一段 81 帧的视频，长视频按块拼接（相邻块重叠 1 帧）</dd>
-  <dt>环境与数据</dt><dd>《双人成行》（It Takes Two）：真人双人录制 500 小时，清洗后保留 100 小时、2100 万帧，画面为越肩第三人称分屏；RoboFactory 机器人仿真包含 2–4 台机械臂、4 个任务，每个任务 1000 条成功轨迹和 2000 条失败轨迹</dd>
-  <dt>人数</dt><dd>游戏固定为 2 人（代码 <code class="m">assert N == 2</code>）；机器人任务中 2–4 台混合训练、混合测试</dd>
-  <dt>底座</dt><dd>Wan2.2-TI2V-5B 全参数微调，加冻结的 VGGT-1B；单阶段训练 4 万步，8 × A800 约 4 天</dd>
+  <dt>环境与数据</dt><dd>《双人成行》（It Takes Two）由两名玩家录制 500 小时，清洗后保留 100 小时、2100 万帧，画面为越肩第三人称分屏。RoboFactory 机器人仿真包含 2–4 台机械臂、4 个任务，每个任务 1000 条成功轨迹和 2000 条失败轨迹</dd>
+  <dt>人数</dt><dd>游戏固定为 2 人（代码 <code class="m">assert N == 2</code>）。机器人任务中 2–4 台混合训练、混合测试</dd>
+  <dt>底座</dt><dd>Wan2.2-TI2V-5B 全参数微调，加冻结的 VGGT-1B。单阶段训练 4 万步，8 × A800 约 4 天</dd>
  </dl>
 
- <h3>训练流程与创新</h3>
+ <h3>每 81 帧同步一次，会遗漏什么？</h3>
  <div class="cards">
-  <div class="card"><h4>单阶段微调</h4><p>采用 flow matching，81 帧的块内全双向注意力；没有因果学生和蒸馏，推理需要 50 步</p><p class="pro"><span class="k">优点</span>流程简单，代码和权重都已公开</p><p class="con"><span class="k">缺点</span>离实时还差几个数量级；代码中的因果损失是没有接通的残留部分</p></div>
-  <div class="card new"><h4>多智能体条件模块<span class="tag">创新</span></h4><p class="en">Multi-Agent Condition Module (MACM)</p><p>依次进行：每人的动作嵌入 → 身份旋转（Agent Identity Embedding，沿 agent 维做 RoPE）→ 同一帧内跨 agent 的自注意力 → 加权汇成每帧 1 个 token → 经交叉注意力输入 DiT</p></div>
-  <div class="card new"><h4>全局状态编码器<span class="tag">创新</span></h4><p class="en">Global State Encoder (GSE)</p><p>冻结的 VGGT 读取所有视角的当前帧，在视角维和 24 层上取平均，得到 261 个 token，经 MLP 输入每个视角的交叉注意力（与动作通道并联）</p></div>
-  <div class="card"><h4>块级同步</h4><p>每块结束时用各视角的末帧重新计算全局状态；视角数增加时只需多运行一份 DiT，前提是每个视角使用一张卡</p><p class="con"><span class="k">缺点</span>块内新发生的事件，两个视角只能各自依据同一份动作推测</p></div>
+  <div class="card"><h4>单阶段微调</h4><p>对 Wan2.2-5B 做流匹配训练，81 帧内使用双向注意力，推理采样 50 步。公开训练流程没有使用代码中定义的因果损失。</p></div>
+  <div class="card"><h4>动作条件（MACM）</h4><p>对每名玩家的动作嵌入按身份旋转，在同一帧内做跨玩家注意力，再将所有动作加权汇成一个 token。每个视角通过交叉注意力读取相同的动作序列。</p></div>
+  <div class="card new"><h4>全局状态编码器</h4><p class="en">Global State Encoder (GSE)</p><p>冻结的 VGGT 读取所有视角的当前帧，在视角维和 24 层上取平均，得到 261 个 token，经 MLP 输入每个视角的交叉注意力（与动作通道并联）</p></div>
+  <div class="card"><h4>块间同步</h4><p>按论文描述，各视角生成完一块视频后，用末帧重新计算全局状态。若两只机械臂在块内同时抓取同一个物体，两个视角只能根据块初的状态和动作分别预测谁拿到了它。</p></div>
  </div>
  <figure><div class="sheet"><img width="525" height="321" src="figs/MultiWorld-overview.png" loading="lazy" decoding="async" alt="MultiWorld 图 2"></div>
-  <figcaption>图 2：左上为全局状态编码器，左下为多智能体条件模块，右侧每个视角单独经过 DiT。<a href="https://arxiv.org/html/2604.18564v2#S2.F2">原文</a></figcaption></figure>
+  <figcaption>图 2　左上为全局状态编码器，左下为多智能体条件模块，右侧每个视角单独经过 DiT。<a href="https://arxiv.org/html/2604.18564v2#S2.F2">原文</a></figcaption></figure>
  <div class="cards">
-  <div class="card"><h4>token</h4><p>VAE 在时间上压缩 4×、空间上压缩 16×，patch 为 1 × 2 × 2：论文的 320 × 320 设置下每块 21 × 10 × 10 = 2,100 个 token，发布的 480 × 480 配置为 4,725 个。交叉注意力的 K/V 由 81 个动作 token 和 261 个状态 token 组成</p></div>
+  <div class="card"><h4>token</h4><p>VAE 在时间上压缩 4×、空间上压缩 16×，再按 1 × 2 × 2 切块。论文的 320 × 320 设置下每块 21 × 10 × 10 = 2,100 个 token，发布的 480 × 480 配置为 4,725 个。交叉注意力的 K/V 由 81 个动作 token 和 261 个状态 token 组成</p></div>
   <div class="card"><h4>代码与论文的差异</h4><ul>
-   <li>游戏版本发布的配置中，动作交叉注意力没有掩码，动作也没有时间位置编码，打乱动作顺序后条件不变（<code class="m">inference_480P_full.yaml:72</code>）</li>
-   <li>身份旋转加在 qkv 投影之前，实际上是绝对身份编码，而不是论文式 3 描述的相对编码</li>
+   <li>游戏版本发布的配置中，动作交叉注意力没有掩码，动作也没有时间位置编码，因此需要用打乱动作顺序的实验检查模型是否利用了时序（<code class="m">inference_480P_full.yaml:72</code>）</li>
+   <li>身份旋转加在 qkv 投影之前，与论文式 3 中相对旋转的作用位置不同</li>
    <li>游戏中没有标明“当前画面属于哪个玩家”的信号，左右两个视角得到同一份动作和状态，只能依靠首帧区分</li></ul></div>
  </div>
 
  <h3>评测与结果</h3>
- <p>指标包括 FVD、PSNR / SSIM / LPIPS；RPE（DROID-SLAM 对单段视频计算的重投影误差，论文将其作为几何一致性）；Action（逆动力学模型从生成视频反推动作的准确率）。</p>
+ <p>除 FVD 和逐帧画质外，作者用逆动力学模型从生成视频恢复动作，报告准确率（Action）。另一个指标 RPE 是 DROID-SLAM 在单段视频上计算的重投影误差。它能反映单路几何的稳定性，但两路视频即使各自稳定，也可能描述了不同的抓取结果。</p>
  <figure><div class="sheet"><img width="525" height="296" src="figs/MultiWorld-tab1_main.png" loading="lazy" decoding="async" alt="MultiWorld 表 1"></div>
-  <figcaption>表 1：游戏和机器人任务上的主要结果，基线均由作者在同一数据上训练。<a href="https://arxiv.org/html/2604.18564v2#S4.T1">原文</a></figcaption></figure>
+  <figcaption>表 1　游戏和机器人任务上的主要结果，基线均由作者在同一数据上训练。<a href="https://arxiv.org/html/2604.18564v2#S4.T1">原文</a></figcaption></figure>
  <div class="tw"><table class="res stack">
   <thead><tr><th>结论</th><th>数据</th><th>判断</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">游戏 FVD</span></th><td><span class="nw">179，</span><span class="nw">单视角基线为 245，</span><span class="nw">拼接视角</span><span class="nw">（联合生成）</span><span class="nw">为 215</span></td><td class="hl"><span class="nw">全文最明显的信号，</span><span class="nw">来自全局状态编码器</span><span class="nw">（228 → 179）</span></td></tr>
-   <tr><th><span class="nw">游戏其他指标</span></th><td><span class="nw">Action 89.8，</span><span class="nw">最好的基线为 89.3；</span><span class="nw">PSNR、</span><span class="nw">LPIPS 不如 COMBO</span></td><td><span class="nw">差距没有报告方差，</span><span class="nw">与噪声无法区分</span></td></tr>
-   <tr><th><span class="nw">机器人一致性</span></th><td><span class="nw">RPE 1.52，</span>联合生成的 Concat-View* 为 0.82</td><td class="hl"><span class="nw">视角重叠大时，</span>“各自生成 + 块级快照”明显不如联合生成</td></tr>
-   <tr><th><span class="nw">速度和长时</span></th><td>只有“并行比串行快约 1.5 倍”一句；长时结果只有一张 2 倍长度的机器人定性图</td><td><span class="nw">没有帧率，</span><span class="nw">也没有长时数字</span></td></tr>
+   <tr><th>游戏视频质量</th><td>FVD 为 179，单视角基线为 245，拼接视角为 215。</td><td>消融中加入全局状态编码器，FVD 从 228 降到 179。</td></tr>
+   <tr><th>游戏动作恢复</th><td>Action 为 89.8，最佳基线为 89.3。PSNR、LPIPS 落后于 COMBO。</td><td>未报告重复训练的方差，0.5 分的差距还需验证。</td></tr>
+   <tr><th>机器人视频的几何误差</th><td>MultiWorld 的 RPE 为 1.52，Concat-View* 为 0.82。</td><td>拼接视角在这项单路指标上更好。两路视频对同一物体的位置判断是否一致，仍需另测。</td></tr>
+   <tr><th>生成速度与时长</th><td>并行生成比串行快约 1.5 倍，另有两倍窗口长度的机器人示例。</td><td>缺少绝对帧率和更长时间的定量评测。</td></tr>
   </tbody>
  </table></div>
- <div class="cards">
-  <div class="card"><h4>局限</h4><ul>
-   <li>§4.3 称“所有指标都超过所有基线”，与表 1 不符；最不利的 Concat-View* 被加星号排除在比较之外</li>
-   <li>RPE 测量的是单路视频的几何稳定性，而不是跨视角一致性</li>
-   <li>Action 指标没有真实视频上的参照值；10 个按键在大多数帧中都没有按下</li>
-   <li>机器人任务的自回归代码不刷新全局状态，与论文 §3.4 的描述不符</li></ul></div>
-  <div class="card"><h4>可借鉴之处</h4><ul>
-   <li>真人双人对齐数据（已发布 70 GB 子集）以及完整的代码和权重</li>
-   <li>“块级共享隐状态”这一类方法的参考实现：成本低于联合生成，效果弱于显式状态方法</li></ul></div>
- </div>
+ <p>若要判断多久同步一次才够，可以保留同一个动作编码器和视频模型，只改变刷新全局状态的间隔。在《双人成行》中可以选两人配合开门的片段，在机器人任务中可以选交接物体的片段，统计两个视角对事件发生时刻的分歧。</p>
+ <p class="small">游戏数据已公开约 70 GB 的子集。使用机器人版本前，还需核对自回归脚本是否按论文 §3.4 在块间刷新全局状态。对稀疏按键，宜同时报告真实录像上的恢复率和按键按下时的召回率。</p>
+
 </div></section>
 
 <section id="agora" class="paper dist"><div class="wrap">
  <h2><span class="no">5.3</span>Agora-1<span class="tag">博客</span></h2>
- <p class="meta">Odyssey · 2026-05 · <a href="https://odyssey.ml/introducing-agora-1">博客</a> · 无论文、代码、权重和数据；试玩页已换成 Agora-2</p>
- <p class="one">该系统面向 GoldenEye 四人死斗：一份显式的共享状态（血量、位置等）驱动每人一路以状态为条件的 DiT 渲染器。博客没有给出任何定量评测。</p>
+ <p class="meta">Odyssey · 2026-05 · <a href="https://odyssey.ml/introducing-agora-1">博客</a> · 无论文、代码、权重和数据。试玩页已换成 Agora-2</p>
+ <p class="one">在四人对战里，一次命中应当只结算一次。Agora-1 把位置、血量等信息保存在共享状态中，再由各自的 DiT 生成 GoldenEye 的第一人称画面。这个工业系统给出了一个具体例子，说明模拟游戏中的事件与渲染每名玩家的视野可以分工。</p>
 
  <dl class="kv">
-  <dt>输入</dt><dd>每个玩家的操作和共享世界状态；开局时由种子初始化状态</dd>
+  <dt>输入</dt><dd>每个玩家的操作和共享世界状态。开局时由种子初始化状态</dd>
   <dt>输出</dt><dd>为每个玩家实时推流的第一人称画面，最多 4 人</dd>
-  <dt>训练</dt><dd>模拟部分直接用 GoldenEye 的游戏内部状态监督；数据规模、采集方式、底座、分辨率和帧率都没有说明</dd>
+  <dt>训练</dt><dd>模拟部分直接用 GoldenEye 的游戏内部状态监督。数据规模、采集方式、底座、分辨率和帧率都没有说明</dd>
  </dl>
  <figure><div class="sheet"><img width="520" height="347" src="figs/Agora-1-blog_architecture.jpeg" loading="lazy" decoding="async" alt="Agora-1 架构图"></div>
-  <figcaption>博客架构图：种子写入世界状态，模拟模型读写状态，渲染模型只读取状态并输出画面。图中没有画出渲染器到模拟模型的特征连接，而这条连接实际存在（见下文）。<a href="https://odyssey.ml/introducing-agora-1">原文</a></figcaption></figure>
- <div class="cards">
-  <div class="card"><h4>实际结构</h4><p>根据 Odyssey 后来发布的 Agora-2 技术报告 §1，Agora-1 的“模拟”是一个动力学头：它读取视频模型的特征、动作、位姿和局部墙面深度，预测移动和命中；预测的移动推进位姿，位姿再决定下一步输入渲染器的几何</p></div>
-  <div class="card"><h4>局限</h4><ul>
-   <li>博客称“模拟与渲染解耦”，但模拟实际读取渲染器的特征，二者构成耦合的回路；真正的解耦到 Agora-2 才实现</li>
-   <li>推理时需要按位姿提供墙面深度，因此关卡几何必须事先已知</li>
-   <li>4 人上限恰好等于 GoldenEye 原版的分屏上限</li>
-   <li>宣传视频是实拍电视画面再合成的，无法看出模型的原始输出</li></ul></div>
- </div>
- <p class="small">收入本综述的理由：它是“中心状态 + 各自渲染”结构最早的工业系统之一。这条路线成熟后的完整结构（状态 token 前缀注入、30 Hz 模拟、4 卡服务）见 Agora-2 技术报告，该系统同样没有开源。</p>
+  <figcaption>Agora-1 的<a href="https://odyssey.ml/introducing-agora-1">博客架构图</a>展示了模拟模型如何更新共享状态，以及渲染模型如何读取它。</figcaption></figure>
+ <p>这两个模块之间仍有反馈。Odyssey 后来在 <a href="https://agora-2.odyssey.systems/agora-2.pdf#page=1">Agora-2 技术报告第 1 节</a>补充了 Agora-1 的实现细节。动力学头读取视频模型的特征、动作、位姿和附近墙面的深度，预测移动与命中。更新后的位姿又决定下一次渲染使用的几何条件。</p>
+ <p>这一点影响对演示的解读。画面里一名玩家突然消失，既可能是模拟模型判定他已被击中，也可能是渲染器遗漏了他。博客没有分别报告两类错误的频率。下一项工作 MASS 提供了一种把它们分开测量的方法。</p>
+
 </div></section>
 
 <section id="mass" class="paper dist"><div class="wrap">
  <h2><span class="no">5.4</span>MASS</h2>
  <p class="meta">Alaya Lab、北京大学、东京科学大学 · 2026-08 · <a href="https://arxiv.org/abs/2608.06257">论文</a> · <a href="https://alaya-lab.github.io/MASS/">项目页</a> · 无代码、权重</p>
- <p class="one">MASS 直接移植了网络游戏“权威服务器 + 客户端渲染”的架构：一个 5.66M 参数的 Transformer 逐 token 推进一份格式由 schema 固定的符号状态，每个客户端用 U-Net 按自己的相机把状态画出来。实验环境是 2D 网格小游戏，它不是视频模型。</p>
+ <p class="one">两名玩家都看到同一个错误的比分，画面依然可以完全一致。MASS 在二维网格游戏中把世界状态显式列出来，用一个 566 万参数的 Transformer 预测下一步状态，再由各客户端的 U-Net 渲染。这样，在检查两幅画面是否一致之前，先能检查比分本身算对了没有。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
-  <dt>输入</dt><dd>上一 tick 的类型化状态（整数 token）、全体玩家的动作和外生随机量（如食物刷新位置）；渲染端的输入是相机的局部投影（16 通道）</dd>
-  <dt>输出</dt><dd>下一 tick 的完整状态，以及每个相机的一帧 RGB 画面（俯视或 2.5D 斜俯视，不是 3D 第一人称）</dd>
-  <dt>环境</dt><dd>自研的 2D 网格游戏，包括 Snake、推箱子、Pac-Man 等 8 个；逻辑引擎只在 Snake、推箱子、Pac-Man 上报告了结果</dd>
-  <dt>人数</dt><dd>画面对比只有 2 人；状态层评测到 8 人；规模实验为 1,024 个实体</dd>
+  <dt>输入</dt><dd>上一 tick 的类型化状态（整数 token）、全体玩家的动作和外生随机量（如食物刷新位置）。渲染端的输入是相机的局部投影（16 通道）</dd>
+  <dt>输出</dt><dd>下一 tick 的完整状态，以及每个相机的一帧 RGB 画面（俯视或 2.5D 斜俯视）</dd>
+  <dt>环境</dt><dd>自研的 2D 网格游戏，包括 Snake、推箱子、Pac-Man 等 8 个。逻辑引擎只在 Snake、推箱子、Pac-Man 上报告了结果</dd>
+  <dt>人数</dt><dd>画面对比只有 2 人。状态层评测到 8 人。规模实验为 1,024 个实体</dd>
  </dl>
 
- <h3>训练流程与创新</h3>
+ <h3>游戏规则和渲染分别如何学习？</h3>
  <div class="cards three">
-  <div class="card"><h4>0　编写 schema（人工）</h4><p>每个游戏声明实体种类、字段取值、实例数和邻域，由此生成分词器和解码掩码</p><p class="pro"><span class="k">优点</span>更换游戏时不需要修改网络</p><p class="con"><span class="k">缺点</span>3D 第一人称游戏几乎无法写出这样的 schema</p></div>
-  <div class="card"><h4>1　逻辑引擎</h4><p>decoder-only 结构，宽 256、6 层；用一步 teacher forcing 的 token 交叉熵训练 20,000 步</p><p class="pro"><span class="k">优点</span>状态精确，结构上必然合法</p><p class="con"><span class="k">缺点</span>没有多步 rollout 训练；20k 步明显没有训练充分</p></div>
-  <div class="card"><h4>2　渲染引擎</h4><p>残差 U-Net 把真实状态映射为离线生成的目标图，做确定性回归，不使用 RGB 历史</p><p class="pro"><span class="k">优点</span>多个视角天然一致</p><p class="con"><span class="k">缺点</span>只在真实状态上训练，推理时输入的却是预测状态</p></div>
+  <div class="card"><h4>状态定义</h4><p>为每种游戏声明实体种类、字段取值、实例数和邻域。系统据此生成分词器和解码掩码。迁移到新游戏时需要重新定义这些约束。</p></div>
+  <div class="card"><h4>逻辑引擎</h4><p>宽度为 256 的 6 层解码器根据真实的上一步状态预测下一步，用 token 交叉熵训练 20,000 步。掩码约束了各字段的取值，满足格式的状态仍可能违反游戏逻辑。</p></div>
+  <div class="card"><h4>渲染引擎</h4><p>残差 U-Net 从真实状态回归目标图像，无需读取历史 RGB 帧。部署时它会遇到逻辑引擎预测出的状态，输入分布可能变化。</p></div>
  </div>
  <div class="cards">
-  <div class="card new"><h4>权威共享类型化状态<span class="tag">创新</span></h4><p class="en">Authoritative Shared State</p><p>同一份预测状态同时充当循环记忆、同步消息和所有视角的画面来源；按记录分解后，每条记录只看 9 × 9 的邻域，规模扩展到每 tick 5,121 条记录</p></div>
-  <div class="card new"><h4>客户端预测 + 语义诊断<span class="tag">创新</span></h4><p class="en">client-side prediction / SRSC</p><p>断线时，客户端在本地用同一个逻辑引擎继续向前推进，服务器的新版本到达后直接替换；用 VLM 裁判把误差分解到“逻辑”和“渲染”两部分</p></div>
+  <div class="card new"><h4>权威共享类型化状态</h4><p class="en">Authoritative Shared State</p><p>同一份预测状态同时充当循环记忆、同步消息和所有视角的画面来源。按记录分解后，每条记录只看 9 × 9 的邻域，规模扩展到每 tick 5,121 条记录</p></div>
+  <div class="card new"><h4>客户端预测 + 语义诊断</h4><p class="en">client-side prediction / SRSC</p><p>断线时，客户端在本地用同一个逻辑引擎继续向前推进，服务器的新版本到达后直接替换。用 VLM 裁判把误差分解到“逻辑”和“渲染”两部分</p></div>
  </div>
  <figure><div class="sheet"><img width="714" height="374" src="figs/MASS-overview.png" loading="lazy" decoding="async" alt="MASS 图 2"></div>
-  <figcaption>图 2：服务器上的逻辑引擎每 tick 把类型化状态推进一步，客户端各自渲染。<a href="https://arxiv.org/html/2608.06257v2#S3.F2">原文</a></figcaption></figure>
+  <figcaption>图 2　服务器上的逻辑引擎每 tick 把类型化状态推进一步，客户端各自渲染。<a href="https://arxiv.org/html/2608.06257v2#S3.F2">原文</a></figcaption></figure>
 
  <h3>评测与结果</h3>
- <p>MASS 的评测方法最有特色：冻结的解析器把画面还原成 31 × 31 的语义网格，据此计算世界可恢复度（Parser）、计数、位置、事件 F1 和跨视角不一致度（X-view）；渲染之前的状态本身也直接与引擎真值比较。</p>
+ <p>先将逻辑引擎的输出和游戏真值比较，再用冻结的解析器把每幅生成画面还原为 31 × 31 的语义网格。由此可以统计状态恢复率（Parser）、实体计数、位置、事件 F1 和同一时刻的跨视角分歧（X-view）。这一步让渲染器的错误也能被单独识别。</p>
  <figure><div class="sheet"><img width="715" height="153" src="figs/MASS-tab2_results.png" loading="lazy" decoding="async" alt="MASS 表 2"></div>
-  <figcaption>表 2：双人 Snake，128 tick，8 局 × 2 个视角。<a href="https://arxiv.org/html/2608.06257v2#S3.T2">原文</a></figcaption></figure>
+  <figcaption>表 2　双人 Snake，128 tick，8 局 × 2 个视角。<a href="https://arxiv.org/html/2608.06257v2#S3.T2">原文</a></figcaption></figure>
  <div class="tw"><table class="res stack">
   <thead><tr><th>结论</th><th>数据</th><th>判断</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">世界可恢复度</span></th><td><span class="nw">0.764，</span>MultiWorld 为 0.067，最强的视频基线为 0.128</td><td>主要说明基线本身失效：MultiWorld 被压到 128 × 128 重训，<span class="nw">隐空间只剩 8 × 8；</span>MASS 还额外得到了引擎真值状态的监督</td></tr>
-   <tr><th><span class="nw">跨视角不一致</span></th><td><span class="nw">X-view 0.000</span></td><td><span class="nw">由结构保证，</span><span class="nw">不是学习得到的</span></td></tr>
-   <tr><th><span class="nw">帧级结构错误</span></th><td><span class="nw">Invalid 0.177，</span><span class="nw">基线为 0.052</span></td><td><span class="nw">状态层始终合法，</span><span class="nw">错误来自渲染，</span><span class="nw">论文没有解释</span></td></tr>
-   <tr><th><span class="nw">长时</span><span class="nw">（1,024 规模，</span><span class="nw">VLM 判定）</span></th><td>Snake 逻辑分在 H = 100 → 300 → 600 时为 91.2 → 33.8 → 1.2；推箱子在 H = 100 时只剩 10</td><td class="hl">5–15 秒内就与真实世界分叉</td></tr>
-   <tr><th>速度</th><td>双人逻辑 45.6 ms / tick；1,024 规模约 0.4–0.5 s / tick；<span class="nw">单视角渲染 189.6 ms</span></td><td><span class="nw">都达不到实时</span></td></tr>
+   <tr><th>状态恢复率</th><td>MASS 为 0.764，MultiWorld 为 0.067，视频基线最高为 0.128。</td><td>MASS 额外使用引擎状态监督。MultiWorld 在 128 × 128 的输入上重训，潜表示仅为 8 × 8。</td></tr>
+   <tr><th>跨视角分歧</th><td>X-view 为 0.000。</td><td>两个视角读取同一份状态，本次评测未检出分歧。两者仍可能同时偏离真实状态。</td></tr>
+   <tr><th>结构错误</th><td>Invalid 为 0.177，部分基线为 0.052。</td><td>即使解码时限制了字段取值，从渲染画面中恢复的状态仍可能违反约束。</td></tr>
+   <tr><th>长序列预测</th><td>Snake 在 100、300、600 个 tick 时，逻辑评分分别为 91.2、33.8、1.2。</td><td>共享同一份状态可以维持同步，但预测误差仍会随时间累积。</td></tr>
+   <tr><th>运行速度</th><td>双人逻辑每步 45.6 ms，1,024 个实体时约 0.4–0.5 秒。单视角渲染约 190 ms。</td><td>即使只有两名玩家，渲染延迟也限制了交互帧率。</td></tr>
   </tbody>
  </table></div>
- <div class="cards">
-  <div class="card"><h4>局限</h4><ul>
-   <li>“1,024 玩家 × 10,000 步”在论文中没有对应的表或图，只有项目页上的一张实体数曲线</li>
-   <li>外生通道由相邻两帧反推得到，相当于告诉模型“这一步是否吃到了食物”（推断）</li>
-   <li>渲染器遇到预测状态就画不对：推箱子 H = 100 时渲染分为 7.5，使用真实状态时为 75.0</li>
-   <li>“没有手写转移函数”的背后，是大量手写的 schema、邻域和解码约束</li></ul></div>
-  <div class="card"><h4>可借鉴之处</h4><ul>
-   <li>服务器与客户端之间的版本化同步和本地预测</li>
-   <li>在渲染之前就能评测的状态级指标；把画面解析回符号网格来计算一致性</li>
-   <li>把误差拆分为“逻辑与渲染”两部分的诊断思路</li></ul></div>
- </div>
+ <p>在推箱子任务中，作者让同一个渲染器分别读取真实状态和预测状态。在第 100 个 tick，两个条件下的渲染评分分别为 75.0 和 7.5。若只看最终画面，很难发现渲染器对状态来源如此敏感。将两种输入放在一起比较，才知道下一步应当检查什么。</p>
+ <p>这套诊断方法可以借到三维场景中。先用真实轨迹测试渲染，再用预测轨迹重复实验，最后查看两路画面的分歧。MASS 的规模实验涉及 1,024 个模拟实体，同步渲染的画面对比只覆盖两名玩家。两者衡量的计算负担不同。</p>
+
 </div></section>
 
 <section id="khora" class="paper dist"><div class="wrap">
  <h2><span class="no">5.5</span>Khora</h2>
  <p class="meta">RhOS.ai、Ophilus.AI、上海交通大学等 · 2026-08（v4 2026-11） · <a href="https://arxiv.org/abs/2608.08600">论文</a> · <a href="https://rhos.ai/research/khora">项目页</a> · 代码、权重、数据均未公开</p>
- <p class="one">Khora 把世界拆成一块共享状态板，由固定 mesh、外观记忆和实体表组成；每个玩家使用同一个单视角渲染器，按自己的相机查询条件图并各自生成画面。每个玩家占用一张卡，总成本随人数线性增长。</p>
+ <p class="one">Khora 研究三维第一人称场景中的多视角同步。以 Dust2 的一条走廊为例，墙的位置由三维网格确定，墙面的外观由各视角陆续补全，走廊里经过的玩家则记录在实体表中。这三类信息的更新频率不同，渲染时却可以从同一个相机位置查询。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
-  <dt>输入</dt><dd>场景粗 mesh、每个玩家的初始观测（评测时提供 13 帧）和每一步的动作；评测时还额外提供了记录的相机位姿和他人状态轨迹（附录 E.1.1）</dd>
-  <dt>输出</dt><dd>每个玩家 640 × 360 的第一人称视频，每步 4 帧；同时输出下一步的位姿和共享状态</dd>
-  <dt>人数</dt><dd>训练片段包含 2–4 个视角，渲染器的每个样本只监督 1 个视角；画质评测到 8 个视角（159 例）；速度实测 1–80 人</dd>
-  <dt>环境</dt><dd>CS:GO，只在 Dust2 一张地图上训练；共 4449 万个玩家视角帧，32 FPS；论文没有说明采集方式</dd>
+  <dt>输入</dt><dd>场景粗 mesh、每个玩家的初始观测和每一步的动作。动作一致性评测使用 13 帧初始画面，并提供记录的相机位姿和其他玩家的状态轨迹（附录 E.1.1）</dd>
+  <dt>输出</dt><dd>每个玩家 640 × 360 的第一人称视频，每步 4 帧。同时输出下一步的位姿和共享状态</dd>
+  <dt>人数</dt><dd>训练片段包含 2–4 个视角，渲染器的每个样本只监督 1 个视角。画质评测到 8 个视角（159 例）。速度实测 1–80 人</dd>
+  <dt>环境</dt><dd>CS:GO，只在 Dust2 一张地图上训练。共 4449 万个玩家视角帧，32 FPS。论文没有说明采集方式</dd>
   <dt>底座</dt><dd>冻结的因果 Wan-VAE 加条件 latent DiT（论文没有说明 DiT 的来源和参数量），推理时去噪 5 步</dd>
  </dl>
 
- <h3>训练流程</h3>
- <p>论文没有给出分阶段的训练配方，没有双向老师，也没有说明 5 步采样是否来自蒸馏。可以确认的只有以下三个部件：</p>
+ <h3>从共享状态到单个视角</h3>
+ <p>Khora 将这三类信息合称为时空共享状态板（STBoard）。论文描述了状态更新和逐视角渲染的过程，未披露完整的分阶段训练配置，也未说明 5 步采样是否来自蒸馏。</p>
  <div class="cards three">
-  <div class="card"><h4>场景几何</h4><p>粗 mesh 可以来自多模态大模型（MLLM）、网络数据或人工制作</p><p class="pro"><span class="k">优点</span>更换 mesh 即可更换场景</p><p class="con"><span class="k">缺点</span>新环境必须先有 mesh</p></div>
-  <div class="card"><h4>状态转移</h4><p>运动学提议 K 负责平移和旋转，学习残差 Δ 负责碰撞和交互（式 4）</p><p class="pro"><span class="k">优点</span>位姿可解释、可替换</p><p class="con"><span class="k">缺点</span>论文没有说明 Δ 的结构、训练方式和误差</p></div>
-  <div class="card"><h4>单视角渲染器</h4><p>基于流匹配（flow matching），条件包括 3 个历史 latent、场景图、实体图和相机位姿（式 6）</p><p class="pro"><span class="k">优点</span>只需要单视角监督</p><p class="con"><span class="k">缺点</span>视角之间没有任何注意力</p></div>
+  <div class="card"><h4>场景几何</h4><p>系统从粗略的三维网格（mesh）开始。网格可以由多模态模型生成，也可以取自已有资产。更换网格可以改变布局，当前实现将它视为静态场景。</p></div>
+  <div class="card"><h4>状态转移</h4><p>运动学模型 K 先估计平移和旋转，学习得到的残差 Δ 再补偿碰撞与交互的影响（式 4）。论文没有单独报告 Δ 的训练过程和预测误差。</p></div>
+  <div class="card"><h4>单视角渲染</h4><p>渲染器读取 3 个历史潜帧、场景图、实体图和相机位姿，以流匹配目标训练（式 6）。每个训练样本只需要监督一个视角。</p></div>
  </div>
  <div class="cards">
-  <div class="card new"><h4>时空共享状态板<span class="tag">创新</span></h4><p class="en">Spatio-temporal Board (STBoard)</p><p>由固定 mesh G、外观记忆 M 和动态实体表 D<sub>t</sub>（id、位姿、朝向、状态）组成。每个玩家对应表中的一行，而不是一个固定的视角槽位，增加玩家只需增加一行</p></div>
-  <div class="card new"><h4>投影式逐视角条件<span class="tag">创新</span></h4><p class="en">projection-based per-view rendering interface</p><p>场景图 B<sub>k</sub> 和实体图 C<sub>k</sub> ∈ ℝ<sup>H×W×d</sup> 都按目标相机投影生成，尺寸不随人数变化（式 5）</p></div>
-  <div class="card new"><h4>外观回写<span class="tag">创新</span></h4><p class="en">appearance write-back</p><p>生成的 RGB 反投影到 mesh 的可见面并更新外观记忆，之后所有视角都能查询到这些外观</p></div>
-  <div class="card new"><h4>推理期动态人数<span class="tag">创新</span></h4><p class="en">inference-time dynamic population</p><p>rollout 过程中可以加入或移除玩家，不需要重训，也不改变结构（只有定性图）</p></div>
+  <div class="card new"><h4>时空共享状态板</h4><p class="en">Spatio-temporal Board (STBoard)</p><p>由固定 mesh G、外观记忆 M 和动态实体表 D<sub>t</sub>（id、位姿、朝向、状态）组成。每名玩家对应表中的一行，新玩家加入时向表中追加记录</p></div>
+  <div class="card new"><h4>投影式逐视角条件</h4><p class="en">projection-based per-view rendering interface</p><p>场景图 B<sub>k</sub> 和实体图 C<sub>k</sub> ∈ ℝ<sup>H×W×d</sup> 都按目标相机投影生成，尺寸不随人数变化（式 5）</p></div>
+  <div class="card new"><h4>外观回写</h4><p class="en">appearance write-back</p><p>生成的 RGB 反投影到 mesh 的可见面并更新外观记忆，之后所有视角都能查询到这些外观</p></div>
+  <div class="card new"><h4>推理期动态人数</h4><p class="en">inference-time dynamic population</p><p>rollout 过程中可以加入或移除玩家，不需要重训，也不改变结构（只有定性图）</p></div>
  </div>
  <figure><div class="sheet"><img width="622" height="309" src="figs/Khora-overview.png" loading="lazy" decoding="async" alt="Khora 图 3"></div>
-  <figcaption>图 3：(a) 用粗 mesh 初始化状态板；(b) 动作经 K + Δ 更新实体表，每个视角各自查询条件图，并送入同一个渲染器；(c) 生成的 RGB 回写到 mesh。<a href="https://arxiv.org/pdf/2608.08600v4#page=5">原文 p.5</a></figcaption></figure>
+  <figcaption>图 3　(a) 用粗 mesh 初始化状态板。(b) 动作经 K + Δ 更新实体表，每个视角各自查询条件图，并送入同一个渲染器。(c) 生成的 RGB 回写到 mesh。<a href="https://arxiv.org/pdf/2608.08600v4#page=5">原文 p.5</a></figcaption></figure>
 
  <h3>结构细节</h3>
  <div class="cards">
   <div class="card"><h4>时间窗</h4><p>每一步用 3 个历史 latent 预测 1 个新 latent（即 4 帧），历史约 12 帧、0.375 秒，这就是渲染器能直接看到的全部历史。解码时三个 latent 一起解码，只保留最后 4 帧（式 16–17）</p></div>
-  <div class="card"><h4>条件图</h4><p>场景图由 mesh 和外观记忆按目标位姿渲染得到；实体图把其他实体变换到目标相机坐标系后栅格化（占据、深度、朝向、身份等通道见 v3 式 8，v4 已删去这部分描述）</p></div>
-  <div class="card"><h4>玩家身份</h4><p>身份由实体表的 id 列和玩家模型 ID 图表示，而不是学习得到的玩家嵌入，因此人数没有结构上的上限</p></div>
+  <div class="card"><h4>条件图</h4><p>场景图由 mesh 和外观记忆按目标位姿渲染得到。实体图把其他实体变换到目标相机坐标系后栅格化（占据、深度、朝向、身份等通道见 v3 式 8，v4 已删去这部分描述）</p></div>
+  <div class="card"><h4>玩家身份</h4><p>实体表的 id 字段和投影后的玩家 ID 图共同标识每名玩家。模型不需要为每个新玩家增加一行可学习嵌入。</p></div>
   <div class="card"><h4>未说明的部分</h4><p>空间 token 数、位置编码的切分方式、条件如何接入 DiT（通道拼接还是交叉注意力）以及视角内的掩码，论文都没有说明</p></div>
  </div>
  <div class="tw"><table class="res stack">
@@ -1002,346 +914,312 @@ html[data-theme="dark"] .chip{color:#1d1d1b}
    <tr><th><span class="nw">4 回写</span></th><td><span class="nw">RGB 反投影回 mesh</span></td><td class="n">—</td></tr>
   </tbody>
  </table></div>
- <p class="small">每个玩家一张卡，每卡约 8 GiB。出处：§4、附录 A、表 20（<a href="https://arxiv.org/pdf/2608.08600v4#page=13">原文 p.13</a>）。</p>
+ <p class="small">每个玩家一张卡，每卡约 8 GiB。见 §4、附录 A、表 20（<a href="https://arxiv.org/pdf/2608.08600v4#page=13">原文 p.13</a>）。</p>
  <figure><div class="sheet"><img width="606" height="318" src="figs/Khora-fig7_renderer.png" loading="lazy" decoding="async" alt="Khora 图 7"></div>
-  <figcaption>图 7：渲染器的自回归循环：3 个历史 latent 预测 1 个新 latent，滑动窗口丢弃最旧的一个。<a href="https://arxiv.org/pdf/2608.08600v4#page=15">原文 p.15</a></figcaption></figure>
+  <figcaption>图 7　渲染器用 3 个历史潜帧预测 1 个新潜帧，随后移除最早的潜帧。<a href="https://arxiv.org/pdf/2608.08600v4#page=15">原文 p.15</a></figcaption></figure>
 
  <h3>评测指标</h3>
  <div class="cards three">
-  <div class="card"><h4>画质<small>10,000 例</small></h4><p class="scn">与同步的真实画面比较</p><p>PSNR、SSIM、LPIPS、FID、FVD；2 / 4 视角各 10,000 例，8 视角只有 159 例</p></div>
-  <div class="card"><h4>人工评分<small>1–5 分</small></h4><p class="scn">多视角同步播放，匿名打分</p><p>Action：一个玩家的动作在其他人的画面里是否正确；World：静态场景是否一致</p></div>
-  <div class="card"><h4>CVC<small>点云</small></h4><p class="scn">估计深度、重建点云后配准</p><p>沿用 MetaWorld 的公式，但配准方法不同；XView 版本比较两个生成视角</p></div>
-  <div class="card"><h4>动作一致性<small>1,643 例</small></h4><p class="scn">用 YOLOv8x 检测另一名玩家</p><p>F1（位置）、Direction（运动方向）、PCK（姿态）、前景 SSIM / MAE；按对局做 bootstrap，给出置信区间</p></div>
-  <div class="card"><h4>运行时<small>1–80 人</small></h4><p class="scn">每个玩家一张卡</p><p>计算延迟不含图像编码和网络传输；端到端延迟另行测量</p></div>
+  <div class="card"><h4>画质<small>10,000 例</small></h4><p class="scn">与同步的真实画面比较</p><p>PSNR、SSIM、LPIPS、FID、FVD。2 / 4 视角各 10,000 例，8 视角只有 159 例</p></div>
+  <div class="card"><h4>人工评分<small>1–5 分</small></h4><p class="scn">多视角同步播放，匿名打分</p><p>Action 评估一名玩家的动作在其他视角中是否正确，World 评估静态场景是否一致</p></div>
+  <div class="card"><h4>CVC<small>点云</small></h4><p class="scn">估计深度、重建点云后配准</p><p>沿用 MetaWorld 的公式，但配准方法不同。XView 版本比较两个生成视角</p></div>
+  <div class="card"><h4>动作一致性<small>1,643 例</small></h4><p class="scn">用 YOLOv8x 检测另一名玩家</p><p>F1（位置）、Direction（运动方向）、PCK（姿态）、前景 SSIM / MAE。按对局做 bootstrap，给出置信区间</p></div>
+  <div class="card"><h4>运行时<small>1–80 人</small></h4><p class="scn">每个玩家一张卡</p><p>计算延迟不含图像编码和网络传输。端到端延迟另行测量</p></div>
   <div class="card"><h4>定性<small>2 项</small></h4><p class="scn">中途增减玩家、更换 mesh</p><p>只有图，没有数字</p></div>
  </div>
 
- <h3>结果</h3>
- <div class="note">三个基线（Solaris、Gamma-World、MIRA）都由作者在 Dust2 数据上重训，评分窗口、上下文帧数和分辨率各不相同。Khora 额外获得了 mesh、外观记忆、记录的位姿和他人轨迹，基线只有画面和动作。</div>
+ <h3>给出真实轨迹后，渲染器表现如何？</h3>
+ <div class="note">Khora 的动作一致性评测提供了录像中的相机位姿和其他玩家轨迹（附录 E.1.1）。三个基线在 Dust2 上重训，使用画面和动作。各模型的上下文长度、评分窗口和分辨率也有差异。</div>
  <figure><div class="sheet"><img width="606" height="272" src="figs/Khora-tab2_visual.png" loading="lazy" decoding="async" alt="Khora 表 2"></div>
-  <figcaption>表 2：2 / 4 / 8 视角的画质。<a href="https://arxiv.org/pdf/2608.08600v4#page=7">原文 p.7</a></figcaption></figure>
+  <figcaption>表 2　2 / 4 / 8 视角的画质。<a href="https://arxiv.org/pdf/2608.08600v4#page=7">原文 p.7</a></figcaption></figure>
  <figure><div class="sheet"><img width="606" height="204" src="figs/Khora-tab4_action.png" loading="lazy" decoding="async" alt="Khora 表 4"></div>
-  <figcaption>表 4：以真实画面为参照的跨视角动作一致性，使用两段 20 帧窗口。<a href="https://arxiv.org/pdf/2608.08600v4#page=8">原文 p.8</a></figcaption></figure>
+  <figcaption>表 4　以真实画面为参照的跨视角动作一致性，使用两段 20 帧窗口。<a href="https://arxiv.org/pdf/2608.08600v4#page=8">原文 p.8</a></figcaption></figure>
  <div class="tw"><table class="res stack">
   <thead><tr><th>项目</th><th>数据</th><th>解读</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">2 视角画质</span></th><td><span class="nw">PSNR 26.2，</span><span class="nw">MIRA 为 21.7、</span><span class="nw">Solaris 为 20.1；</span><span class="nw">FVD 36.6，</span><span class="nw">Solaris 为 11.4</span></td><td class="hl"><span class="nw">像素层面更准确，</span>分布指标反而不如 Solaris；<span class="nw">领先来自几何条件，</span><span class="nw">而不是更强的渲染器</span></td></tr>
-   <tr><th><span class="nw">推理时清空他人状态</span></th><td>PSNR 只下降 0.2–0.36 dB；FVD 上升 41% / 90% / 96%<span class="nw">（2 / 4 / 8 视角）</span></td><td><span class="nw">影响集中在动态内容；</span><span class="nw">清空属于分布外输入，</span><span class="nw">会放大差距</span></td></tr>
-   <tr><th><span class="nw">动作一致性</span></th><td><span class="nw">F1 0.90，</span><span class="nw">Solaris 为 0.17；</span><span class="nw">清空他人状态后，</span>晚窗口 F1 为 0.0087</td><td class="hl">其他玩家画在哪里完全由条件图决定，该指标测的是“按给定状态画出玩家”的能力</td></tr>
-   <tr><th><span class="nw">人工评分</span></th><td><span class="nw">Action 3.57，</span><span class="nw">MIRA 为 3.17</span>（标准差 1.10–1.24）；从 2 视角到 8 视角，Action 从 3.83 降到 3.36</td><td><span class="nw">差距不到半个标准差，</span>且基线与 Khora 的评分人不是同一批；<span class="nw">人数增加后动作分下降</span></td></tr>
-   <tr><th><span class="nw">CVC-XView</span></th><td>五个模型为 0.831–0.839；把一个视角换成其他样例后仍得 0.833</td><td>该指标在这里没有区分度</td></tr>
-   <tr><th>速度</th><td><span class="nw">计算：</span>单视角从 1 人到 80 人，<span class="nw">37.3 → 34.3 FPS；</span><span class="nw">端到端：</span><span class="nw">8 人 29.9 FPS，</span><span class="nw">80 人 19.5 FPS</span></td><td>“线性”指每个玩家一张卡；端到端帧率只在 4 人及以下高于 32 FPS</td></tr>
+   <tr><th>双视角画质</th><td>PSNR 为 26.2 dB，MIRA 和 Solaris 分别为 21.7 和 20.1 dB。FVD 为 36.6，Solaris 为 11.4。</td><td>Khora 更接近对应的真实帧，Solaris 的视频分布距离更低。</td></tr>
+   <tr><th>移除其他玩家状态</th><td>PSNR 下降 0.2–0.36 dB。2、4、8 视角的 FVD 分别上升 41%、90%、96%。</td><td>其他玩家只占画面的一小部分，整帧平均的误差可能掩盖前景变化。</td></tr>
+   <tr><th>另一名玩家的位置</th><td>第 13–32 帧，移除状态后 F1 从 0.9041 降至 0.2842。第 38–57 帧，从 0.9024 降至 0.0087。</td><td>越远离初始观测，渲染器越依赖其他玩家的状态。清空状态也会产生训练时少见的输入。</td></tr>
+   <tr><th>人工评分</th><td>Action 平均分为 3.57，MIRA 为 3.17。Khora 从双视角的 3.83 降至八视角的 3.36。</td><td>各模型由不同人群评分，样本量也不同。</td></tr>
+   <tr><th>CVC-XView</th><td>五个模型的得分为 0.831–0.839。错配其他样本的视角后仍为 0.833。</td><td>在这组数据上，得分接近并不能保证视角匹配。</td></tr>
+   <tr><th>每名玩家的帧率</th><td>1 至 80 人时，计算帧率从 37.3 降至 34.3 FPS。端到端帧率在 8 人和 80 人时分别为 29.9 和 19.5 FPS。</td><td>每增加一名玩家就增加一张 GPU。传输和编码会进一步降低实际帧率。</td></tr>
   </tbody>
  </table></div>
  <figure><div class="sheet"><img width="606" height="171" src="figs/Khora-fig4_scaling.png" loading="lazy" decoding="async" alt="Khora 图 4"></div>
-  <figcaption>图 4：1–80 人为实测（实线），128–1024 人为外推（虚线）。<a href="https://arxiv.org/pdf/2608.08600v4#page=8">原文 p.8</a></figcaption></figure>
+  <figcaption>图 4　1–80 人为实测（实线），128–1024 人为外推（虚线）。<a href="https://arxiv.org/pdf/2608.08600v4#page=8">原文 p.8</a></figcaption></figure>
 
- <h3>分析与局限</h3>
- <div class="cards">
-  <div class="card"><h4>未控制的变量</h4><ul>
-   <li>评分窗口分别为 68 / 20 / 42 帧，上下文分别为 13 / 1 / 38 帧（Khora / Solaris / MIRA）</li>
-   <li>基线训练偏短：Gamma-World 训练 1 万步，MIRA 四视角训练 3000 步；Khora 自身的训练量没有公开</li>
-   <li>v3 表 2 的图注写的是“同一轨迹、分辨率、预测长度”，v4 中同样的数字改为“时间窗不同”</li>
-   <li>人工评分：基线由 12 人评 10 例，Khora 是另一轮由 8 人评 507 个组合</li></ul></div>
-  <div class="card"><h4>局限</h4><ul>
-   <li>动力学部分没有评测：§3 称推理时不提供位姿，评测却在每一步都提供了记录的位姿和轨迹；K + Δ 的误差没有任何数字</li>
-   <li>动作一致性只保留了 16% 的片段：目标全程可见、画面中没有第三人，恰好是条件图每帧都非空的情形</li>
-   <li>数据量前后不一致：4449 万帧按 32 FPS 计算是 386 小时，而不是论文写的 411.9 小时</li></ul></div>
-  <div class="card"><h4>已解决的问题</h4><ul>
-   <li>把联合生成随人数平方增长的成本，降为每人一张卡的线性成本</li>
-   <li>增加玩家不需要重训，人数没有编码上的上限</li>
-   <li>静态场景天然一致（所有视角共享同一个 mesh）</li></ul></div>
-  <div class="card"><h4>尚未解决的问题</h4><ul>
-   <li>长时记忆：评测最长只有 80 帧（2.5 秒），而回写会把生成错误写进记忆（§6 作者自述）</li>
-   <li>场景几何固定，无法表达挖墙、搭建这类场景结构的变化</li>
-   <li>没有开源，无法复现，也无法作为微调底座</li></ul></div>
- </div>
+ <h3>从八个视角到八十名玩家</h3>
+ <p>图 4 回答了增加 GPU 后能同时服务多少名玩家。表 2 考察的却是另一件事。八视角画质评测只有 159 个样本，动作一致性实验又要求目标全程可见、画面中没有第三人，筛选后约保留了 16% 的片段。拥挤场景里的遮挡、交错与身份切换仍缺少直接评测。</p>
+ <p>表 4 中，清空其他玩家的状态后，早期窗口还能检出一部分目标，晚期窗口的 F1 则接近零。一个可能的解释是初始画面提供了短暂的位置线索。要验证这一解释，可以在同一段录像上分别提供真实轨迹、模型预测轨迹和延迟若干帧的真实轨迹，再观察 F1 随时间的变化。</p>
+ <p>另外，固定网格提供了共同的几何参照，也限制了能表示的变化。墙面的颜色可以通过外观回写保留，但如果玩家拆掉了整面墙，几何本身也得更新。现有画质评测最长 80 帧，约 2.5 秒，还不足以观察错误回写对后续回访的影响。</p>
+ <p class="small">Khora、Solaris 和 MIRA 分别使用 13、1、38 帧上下文，评分窗口分别为 68、20、42 帧。人工评测中，基线由 12 人评 10 例，Khora 另由 8 人评 507 个组合。本文按 v4 报告这些设置。</p>
+
 </div></section>
 
 <section id="worldcast" class="paper dist"><div class="wrap">
  <h2><span class="no">5.6</span>WorldCast</h2>
  <p class="meta">香港中文大学（深圳）、清华大学深圳国际研究生院、滴滴等 · 2026-10 · <a href="https://arxiv.org/abs/2610.12412">论文</a> · <a href="https://github.com/Ziyang-Ye/WorldCast">代码</a> · <a href="https://huggingface.co/ZiyangYe/WorldCast">权重</a></p>
- <p class="one">每个玩家对应一个客户端和一张卡，只生成自己的画面。客户端之间每秒交换一次玩家状态和场景记忆，其他玩家被投影成一张“相机对齐的玩家状态场”，加入生成器。</p>
+ <p class="one">Khora 的动作一致性实验给出了其他玩家的真实轨迹。如果撤掉这些轨迹，客户端还能维持共同的场景吗？WorldCast 在 CS2 中让每个客户端根据自己的画面估计位置，每秒向其他客户端发布一次状态。它还允许玩家借用别人的记忆，例如用队友刚走过一条街时看到的画面，补全自己尚未看见的街角。</p>
 
  <h3>任务设定</h3>
  <dl class="kv">
-  <dt>输入</dt><dd>每个客户端每块（1 秒）的输入包括：自己的操作（11 个按键、视角增量和手持武器）；本局首帧（整局常驻）；自己最近 12 个 latent 帧；其他玩家最新发布的状态；检索到的至多 1 条场景记忆</dd>
+  <dt>输入</dt><dd>每个客户端每秒读取一次本局首帧、自己最近的 12 个潜帧和当前操作（11 个按键、视角增量和手持武器），同时接收其他玩家的最新状态，最多检索 1 条场景记忆</dd>
   <dt>输出</dt><dd>自己下一秒的画面（16 帧，384 × 672，16 fps），以及状态模型估计的自身位置和粗深度</dd>
-  <dt>人数</dt><dd>训练样本始终只有 1 个玩家；评测包括 10 秒窗口、整局 3 个客户端和闭环 5 个客户端三种设置；速度测到 16 人</dd>
+  <dt>人数</dt><dd>训练样本始终只有 1 个玩家。评测包括 10 秒窗口、整局 3 个客户端和闭环 5 个客户端三种设置。速度测到 16 人</dd>
   <dt>环境</dt><dd>Counter-Strike 2 的 Dust2、Mirage、Nuke、Ancient 四张地图</dd>
-  <dt>数据</dt><dd>OpenCS2：由 HLTV 职业比赛回放渲染得到，每回合包含 10 路第一人称视频和 64 Hz 的全员状态，共 11,853 回合（视频 5.96 TB）；数据来自真人比赛，而不是 bot</dd>
-  <dt>底座</dt><dd>Wan2.2-TI2V-5B（生成器 5.1B）；另有 349M 的状态模型和 44M 的深度头</dd>
+  <dt>数据</dt><dd>OpenCS2 从 HLTV 职业比赛回放中渲染出 11,853 个回合，每回合包含 10 路第一人称视频和 64 Hz 的全员状态，视频合计 5.96 TB</dd>
+  <dt>底座</dt><dd>Wan2.2-TI2V-5B（生成器 5.1B）。另有 349M 的状态模型和 44M 的深度头</dd>
  </dl>
- <p class="small">除标注 predicted 的行以外，所有质量数字都使用了录像中的真实位置和由地图计算出的真实可见性（§4，<a href="https://arxiv.org/html/2610.12412v1#S4">原文</a>）。</p>
+ <p class="small"><a href="https://arxiv.org/html/2610.12412v1#S4">原文第 4 节</a>区分了几种推理设置。表 1 和表 3 提供真实位置，表 2 比较真实与预测位置，表 4a 则让客户端持续使用自己估计的位置。下文把最后一种设置称为闭环。</p>
 
- <h3>训练流程</h3>
+ <h3>从单人生成器到多个客户端</h3>
  <div class="cards three">
-  <div class="card"><h4>1　单人双向</h4><p>在 Wan2.2 上学习 CS2 的单人画面和操作，窗口从 5 秒扩展到 10 秒，约 1024 万个窗口</p><p class="pro"><span class="k">优点</span>先学会生成 CS2 画面</p><p class="con"><span class="k">缺点</span>这一阶段的权重没有发布</p></div>
-  <div class="card"><h4>2　加玩家状态场</h4><p>新增状态注入器，使用真实位置和可见性训练；损失对远处的小尺寸玩家加权（前景加权）。共 160 万个窗口，2,637 GPU 时</p><p class="pro"><span class="k">优点</span>多人信息以条件图的形式输入，训练样本仍是单人</p><p class="con"><span class="k">缺点</span>可见性标签依赖地图几何</p></div>
-  <div class="card"><h4>2s　加场景记忆</h4><p>以 0.8 的概率在窗口前放入 4 帧队友的真实 latent 作为记忆，并加入 Plücker 射线</p><p class="pro"><span class="k">优点</span>模型学会读取其他玩家拍摄的画面</p><p class="con"><span class="k">缺点</span>训练时使用真实帧，推理时使用生成帧</p></div>
-  <div class="card"><h4>3　块因果</h4><p>使用 teacher forcing，窗口为 [首帧 1 | 记忆 4 | 最近 12 | 目标 4]，上下文加轻微噪声</p><p class="pro"><span class="k">优点</span>可以逐块流式生成</p><p class="con"><span class="k">缺点</span>训练时看到的是真实历史</p></div>
-  <div class="card"><h4>4　四步 DMD</h4><p>学生自己滚动生成 40 个 latent，阶段 2 的模型作为老师和 critic；600 步，约 270 GPU 时</p><p class="pro"><span class="k">优点</span>采样只需 4 步，H200 上达到 23 FPS</p><p class="con"><span class="k">缺点</span>老师没有记忆，记忆能力完全依赖阶段 2s / 3 保留下来的部分</p></div>
-  <div class="card"><h4>状态模型</h4><p>由运动头（帧间位移）、位置头（地图网格定位）和深度头组成，单独训练</p><p class="pro"><span class="k">优点</span>推理时代替游戏引擎提供位置</p><p class="con"><span class="k">缺点</span>位置头按地图网格分类，更换地图需要重训；深度头的训练代码没有发布</p></div>
+  <div class="card"><h4>1　单人训练</h4><p>先在 Wan2.2 上学习 CS2 的画面和操作。训练窗口从 5 秒延长到 10 秒，累计约 1,024 万个窗口。此阶段的权重未公开。</p></div>
+  <div class="card"><h4>2　加入玩家状态场</h4><p>将真实位置和可见性投影到当前视角，训练时给远处的小目标更高的损失权重。此阶段使用 160 万个窗口，耗时 2,637 GPU 小时。</p></div>
+  <div class="card"><h4>2s　加入场景记忆</h4><p>以 0.8 的概率在窗口前加入来自队友录像的 4 个潜帧，并用 Plücker 射线标记观察方向。部署时记忆来自模型生成的视频。</p></div>
+  <div class="card"><h4>3　块因果训练</h4><p>每个窗口包含 1 个首帧、4 个记忆潜帧、12 个近期潜帧和 4 个目标潜帧。采用教师强制，给真实历史加入少量噪声。</p></div>
+  <div class="card"><h4>4　四步蒸馏</h4><p>学生连续生成 40 个潜帧，教师和分数估计器从阶段 2 初始化。训练共 600 步，约 270 GPU 小时。此阶段的窗口不含记忆帧。</p></div>
+  <div class="card"><h4>单独训练状态估计模型</h4><p>运动头预测帧间位移，位置头在地图网格中定位，深度头估计场景深度。换到新地图时需要调整位置头，公开仓库未包含完整的状态和深度训练流程。</p></div>
  </div>
  <div class="cards">
-  <div class="card new"><h4>分布式客户端<span class="tag">创新</span></h4><p class="en">distributed clients with shared world state</p><p>每个玩家对应一个客户端，只在自己的卡上生成自己的画面；客户端之间不交换任何特征，只在每块交换状态</p></div>
-  <div class="card new"><h4>相机对齐的玩家状态场<span class="tag">创新</span></h4><p class="en">camera-aligned player state field</p><p>把视锥内可见的其他玩家投影到自己的 12 × 21 token 网格上，写成 23 个通道，经零初始化卷积加入生成器</p></div>
-  <div class="card new"><h4>共享场景记忆库<span class="tag">创新</span></h4><p class="en">shared scene state / memory bank</p><p>每块的生成结果连同相机和深度存入记忆库；下一块检索“最能补上缺失像素”的 1 条记忆，来源可以是其他玩家</p></div>
-  <div class="card new"><h4>状态模型<span class="tag">创新</span></h4><p class="en">state model</p><p>从生成的画面估计自己的位置：块内按操作外推，块结束后用新画面校正。这相当于把网络游戏的“客户端预测 + 校正”移植到生成视频上</p></div>
+  <div class="card new"><h4>分布式客户端</h4><p class="en">distributed clients with shared world state</p><p>每个玩家对应一个客户端，只在自己的卡上生成自己的画面。客户端之间不交换任何特征，只在每块交换状态</p></div>
+  <div class="card new"><h4>相机对齐的玩家状态场</h4><p class="en">camera-aligned player state field</p><p>把视锥内可见的其他玩家投影到自己的 12 × 21 token 网格上，写成 23 个通道，经零初始化卷积加入生成器</p></div>
+  <div class="card new"><h4>共享场景记忆库</h4><p class="en">shared scene state / memory bank</p><p>每块的生成结果连同相机和深度存入记忆库。下一块检索“最能补上缺失像素”的 1 条记忆，来源可以是其他玩家</p></div>
+  <div class="card new"><h4>状态模型</h4><p class="en">state model</p><p>客户端在块内按操作外推位置，块结束后用新画面校正。这相当于把网络游戏的“客户端预测 + 校正”移植到生成视频上</p></div>
  </div>
  <figure><div class="sheet"><img width="705" height="402" src="figs/WorldCast-overview.png" loading="lazy" decoding="async" alt="WorldCast 图 2"></div>
-  <figcaption>图 2：左为联合生成，每个去噪步都需要所有玩家一起计算；右为 WorldCast，每个玩家一个客户端，只通过共享状态每秒读写一次。<a href="https://arxiv.org/html/2610.12412v1#S3.F2">原文</a></figcaption></figure>
+  <figcaption>图 2　左为联合生成，每个去噪步都需要所有玩家一起计算。右为 WorldCast，每个玩家一个客户端，只通过共享状态每秒读写一次。<a href="https://arxiv.org/html/2610.12412v1#S3.F2">原文</a></figcaption></figure>
 
- <h3>结构细节：token 与位置编码</h3>
+ <h3>视频表示与位置编码</h3>
  <div class="cards">
-  <div class="card"><h4>token</h4><p>1 个 latent 帧对应 4 个视频帧，形状为 48 × 24 × 42，按 1 × 2 × 2 切块后每帧得到 12 × 21 = 252 个 token；推理窗口包含 21 个 latent，共 5,292 个 token</p></div>
-  <div class="card"><h4>时间位置</h4><p>使用窗口内的序号 0–20，而不是全局时间：记忆帧始终位于位置 1–4，与它由谁、在何时生成无关</p></div>
+  <div class="card"><h4>token</h4><p>1 个 latent 帧对应 4 个视频帧，形状为 48 × 24 × 42，按 1 × 2 × 2 切块后每帧得到 12 × 21 = 252 个 token。推理窗口包含 21 个 latent，共 5,292 个 token</p></div>
+  <div class="card"><h4>时间位置</h4><p>模型按窗口内的相对顺序编号，从 0 到 20。记忆帧始终占用位置 1–4，仅凭序号无法知道它来自哪名玩家、生成于多久之前。</p></div>
  </div>
  <div class="rope" role="img" aria-label="每个注意力头 128 维：时间 44，高 42，宽 42"><span style="flex:44">时间 44</span><span style="flex:42">高 42</span><span style="flex:42">宽 42</span></div>
- <p class="small">位置编码继承 Wan2.2 的 3D RoPE：128 维的注意力头切成 44 / 42 / 42（代码按复数频率写作 22 / 21 / 21），没有玩家维度，因为每个模型只生成自己的画面。此外每个 token 还加入 Plücker 射线（ray embedding，6 维，经 MLP 后在第 1 个 DiT 块之前相加），用于告诉生成器记忆帧是从哪个角度拍摄的。代码：<code class="m">worldcast/modeling/wan22/dit.py:71-73</code>；§3.3（<a href="https://arxiv.org/html/2610.12412v1#S3.SS3">原文</a>）。</p>
+ <p class="small">位置编码沿用 Wan2.2 的 3D RoPE。每个注意力头的 128 维按时间、高、宽分为 44、42、42 维，代码用 22、21、21 组复数频率表示。每个客户端只生成自己的画面，因此无需额外的玩家维度。为区分记忆帧的拍摄方向，模型还在第一个 DiT 块前为各 token 加入经 MLP 编码的六维 Plücker 射线。见 <code class="m">worldcast/modeling/wan22/dit.py:71–73</code> 和<a href="https://arxiv.org/html/2610.12412v1#S3.SS3">原文 §3.3</a>。</p>
 
- <h3>结构细节：三路条件的注入方式</h3>
+ <h3>自己的动作、其他玩家和场景记忆如何进入模型？</h3>
  <div class="cards three">
-  <div class="card"><h4>自己的操作</h4><p>每个 latent 帧读取最近 20 帧的操作（每帧 45 维，共 900 个数），经 MLP 映射到 3072 维；每个 DiT 块有一个零初始化的低秩（rank 128）适配器，加到 AdaLN 调制上</p></div>
+  <div class="card"><h4>自己的操作</h4><p>每个 latent 帧读取最近 20 帧的操作（每帧 45 维，共 900 个数），经 MLP 映射到 3072 维。每个 DiT 块有一个零初始化的低秩（rank 128）适配器，加到 AdaLN 调制上</p></div>
   <div class="card"><h4>其他玩家</h4><p>状态场的形状为 [23, 12, 21]，通道包括覆盖度、深度、相对朝向、队伍、人数、9 个操作比例、武器、濒死、尸体和身份。采用高斯溅射，σ 为半个 token，每个 token 最多记录 2 名玩家。状态场加在第 2 个 DiT 块之后</p></div>
-  <div class="card"><h4>场景记忆</h4><p>每条记忆包含 4 个 latent、相机和深度；每个客户端至多保存 64 条。检索时把最近帧按深度投影到本块的相机，选出补上缺失像素最多的 1 条，拼接在最近上下文之前</p></div>
+  <div class="card"><h4>场景记忆</h4><p>每条记忆包含 4 个 latent、相机和深度。每个客户端至多保存 64 条。检索时把最近帧按深度投影到本块的相机，选出补上缺失像素最多的 1 条，拼接在最近上下文之前</p></div>
  </div>
  <figure><div class="sheet"><img width="804" height="270" src="figs/WorldCast-client_arch.png" loading="lazy" decoding="async" alt="WorldCast 图 3"></div>
-  <figcaption>图 3：一个客户端处理一块的流程。左：外推位置、投影出状态场 F，并检索 1 条记忆；中：Plücker 射线 → 2 个 DiT 块 → 加入 F → 28 个 DiT 块；右：状态模型估计位置和深度，并发布给下一块。<a href="https://arxiv.org/html/2610.12412v1#S3.F3">原文</a></figcaption></figure>
+  <figcaption>图 3　每生成一秒视频，客户端先外推位置、投影状态场 F 并检索记忆。DiT 读取相机射线，在第 2 个块后加入 F，再经过 28 个块。状态模型从新画面估计位置和深度，供下次同步使用。<a href="https://arxiv.org/html/2610.12412v1#S3.F3">原文</a></figcaption></figure>
  <div class="cards">
-  <div class="card"><h4>状态模型</h4><p>采用互补滤波：p<sub>f</sub> = ½(p<sub>f−1</sub> + Δ<sub>f</sub>) + ½A<sub>f</sub>，其中 Δ 来自运动头，A 来自位置头，初值为回合开始时的真实位置（式 4）。块开始时还没有新画面，自己和其他玩家的位置都按操作积分外推</p></div>
-  <div class="card"><h4>客户端之间的通信</h4><p>玩家状态每块 3.7 kB；记忆元数据每块 8.3 kB；记忆 latent 只在被检索时拉取，每次 387 kB。16 人时每个客户端约接收 3.5 Mb/s（表 7 注）</p></div>
+  <div class="card"><h4>状态模型</h4><p>位置由互补滤波器更新，p<sub>f</sub> = ½(p<sub>f−1</sub> + Δ<sub>f</sub>) + ½A<sub>f</sub>，其中 Δ 来自运动头，A 来自位置头，初值为回合开始时的真实位置（式 4）。块开始时还没有新画面，自己和其他玩家的位置都按操作积分外推</p></div>
+  <div class="card"><h4>客户端之间的通信</h4><p>玩家状态每块 3.7 kB。记忆元数据每块 8.3 kB。记忆 latent 只在被检索时拉取，每次 387 kB。16 人时每个客户端约接收 3.5 Mb/s（表 7 注）</p></div>
  </div>
- <p class="small">表 5：把注入点从第 2 块之后挪到第 23 块之后，渲染率从 0.763 降到 0.549，误画率从 0.076 升到 0.203，说明状态场需要在浅层注入。</p>
+ <p class="small">注入状态的层数也会影响结果。表 5 中，将注入位置从第 2 个块之后移到第 23 个块之后，渲染率从 0.763 降至 0.549，误画率从 0.076 升至 0.203。</p>
 
  <h3>评测指标</h3>
  <div class="cards three">
-  <div class="card"><h4>Rendered / Unmatched</h4><p class="scn">用微调后的 YOLO11x 同时检测录像帧和生成帧</p><p>渲染率：本该看见的玩家被画出来的比例；误画率：画出的人中凭空多出来的比例</p></div>
-  <div class="card"><h4>FVD / PSNR / SSIM / LPIPS</h4><p class="scn">与录像比较</p><p>10 秒窗口共 512 段；整局评测分为前 30 秒和 30 秒后两段</p></div>
+  <div class="card"><h4>Rendered / Unmatched</h4><p class="scn">使用微调后的 YOLO11x 检测玩家</p><p>渲染率统计可见玩家中有多少出现在指定位置的一个身位以内。误画率统计生成检测框中有多少无法匹配已知玩家或录像检测结果。</p></div>
+  <div class="card"><h4>FVD / PSNR / SSIM / LPIPS</h4><p class="scn">与录像比较</p><p>10 秒窗口共 512 段。整局评测分为前 30 秒和 30 秒后两段</p></div>
   <div class="card"><h4>跨客户端一致</h4><p class="scn">在 rollout 偏离录像之后使用</p><p>同一时刻两路画面的匹配点数（Mat. Pix.）、内点数（Inliers）、相对旋转误差（RotErr）和深度一致性</p></div>
   <div class="card"><h4>位置误差</h4><p class="scn">单位为身位（玩家身体宽度，32 个游戏单位，约 0.61 米）</p><p>将状态模型估计的位置与真实轨迹比较</p></div>
   <div class="card"><h4>VBench</h4><p class="scn">一小时 rollout</p><p>无参考的画质和时序指标，共 7 维</p></div>
   <div class="card"><h4>FPS / 显存 / 流量</h4><p class="scn">2–16 人</p><p>每个客户端每块的耗时，包含解码，不包含锁步等待</p></div>
  </div>
 
- <h3>结果</h3>
- <div class="note">两个联合生成基线由作者把“拼帧”和“Solaris 式联合注意力”放进自家的阶段 2 重训得到：底座和数据相同，都见过 160 万个带状态的窗口，并不是官方 Solaris。表中的区间是按对局配对 bootstrap 得到的 95% 区间。</div>
+ <h3>渲染、定位和记忆要分别验证</h3>
+ <p>表 1 的两个联合生成基线均由作者在同一 5B 骨干上重训，使用相同的训练数据、预算和真实位置。三组模型使用位置信息的方式不同。WorldCast 将位置投影到对应的图像区域，联合生成基线则把玩家状态编码成 token。要判断渲染率的差距从何而来，需要结合表 5 的消融。</p>
  <figure><div class="sheet"><img width="800" height="104" src="figs/WorldCast-tab1_vs_joint.png" loading="lazy" decoding="async" alt="WorldCast 表 1"></div>
-  <figcaption>表 1：在都给定真实位置的条件下，与两种联合生成方法的对比。<a href="https://arxiv.org/html/2610.12412v1#S4.T2">原文</a></figcaption></figure>
+  <figcaption>表 1　在都给定真实位置的条件下，与两种联合生成方法的对比。<a href="https://arxiv.org/html/2610.12412v1#S4.T2">原文</a></figcaption></figure>
  <figure><div class="sheet"><img width="606" height="159" src="figs/WorldCast-tab5_field_ablation.png" loading="lazy" decoding="async" alt="WorldCast 表 5"></div>
-  <figcaption>表 5：玩家状态场的消融，第二行把状态场换成每人一个 token。<a href="https://arxiv.org/html/2610.12412v1#S4.T5">原文</a></figcaption></figure>
+  <figcaption>表 5　玩家状态场的消融，第二行把状态场换成每人一个 token。<a href="https://arxiv.org/html/2610.12412v1#S4.T5">原文</a></figcaption></figure>
  <div class="tw"><table class="res stack">
   <thead><tr><th>项目</th><th>数据</th><th>解读</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">与联合生成对比</span></th><td><span class="nw">Rendered 0.817，</span><span class="nw">拼帧为 0.074、</span>Solaris 式为 0.056；<span class="nw">Unmatched 0.039，</span>两者为 0.77 / 0.74；PSNR 只高 0.5–0.8 dB</td><td class="hl">画对其他玩家的比例高出十倍以上，<span class="nw">画质相近</span></td></tr>
-   <tr><th><span class="nw">十倍差距的来源</span></th><td><span class="nw">同样每人一个生成器，</span>把状态场换成每人一个 token 后，渲染率从 0.763 降到 0.093</td><td class="hl">差距主要来自相机对齐的状态场，分布式架构本身只带来 0.02–0.04</td></tr>
-   <tr><th><span class="nw">换成预测位置</span><span class="nw">（10 秒）</span></th><td>Rendered 0.897 → 0.830，Unmatched 0.031 → 0.093</td><td><span class="nw">10 秒内可用；</span>但该指标只检查玩家是否画在客户端自己发布的位置，不检查位置本身是否正确</td></tr>
-   <tr><th><span class="nw">状态模型</span><span class="nw">（生成视频上）</span></th><td>中位误差从 0–10 秒的 1.49 个身位增至 50–60 秒的 2.64 个身位，60 秒时 39% 在 2 个身位以内；<span class="nw">纯外推为 7.60</span></td><td><span class="nw">比纯外推好约 3 倍，</span>但一分钟后仍漂移约 1.6 米</td></tr>
-   <tr><th><span class="nw">场景记忆</span><span class="nw">（整局）</span></th><td>30 秒后 PSNR 14.16，训练时不带记忆的模型为 12.96<span class="nw">（+1.20 dB）</span>；前 30 秒为 −0.05 dB</td><td>只有回到之前到过的地点时才有帮助；对照模型的最近上下文为 36 帧，WorldCast 为 12 + 4 帧</td></tr>
-   <tr><th><span class="nw">闭环 5 客户端</span></th><td>30 秒后 Mat. Pix. 44.3K、<span class="nw">Inliers 27.7，</span>低于“相隔 10 秒的两张真实画面”的 52.3K、<span class="nw">36.4</span></td><td class="hl"><span class="nw">半分钟后，</span>各客户端看到的已不再是同一个世界</td></tr>
-   <tr><th><span class="nw">速度</span><span class="nw">（H200）</span></th><td><span class="nw">每人一张卡，</span>从 2 人到 16 人为 23.4 → 18.7 FPS，<span class="nw">显存 27 GiB 不变；</span>Gamma-World 单卡为 13.0 → 2.2 FPS</td><td><span class="nw">每卡成本恒定；</span><span class="nw">但按每卡出帧计算，</span>2 人时 Gamma-World 的 26.0 反而更高</td></tr>
-   <tr><th><span class="nw">训练显存</span></th><td>单样本激活显存 11.3 GiB；联合生成 2 / 4 / 5 人分别为 22.5 / 64.7 / 100.9 GiB</td><td class="hl"><span class="nw">训练成本与人数无关</span></td></tr>
+   <tr><th>给定真实位置</th><td>双向模型的渲染率为 0.817，帧拼接和 Solaris 式联合注意力分别为 0.074、0.056。误画率分别为 0.039、0.771、0.739。</td><td>尽管 PSNR 只相差 0.5–0.8 dB，能否在指定位置找到玩家却有很大差别。</td></tr>
+   <tr><th>改变位置编码</th><td>表 5 的分布式模型保留逐视角生成，改用每名玩家一个状态 token，渲染率从 0.763 降至 0.093。</td><td>相机对齐很重要。表 1 与表 5 使用不同的对照，不能直接相减来估计分布式架构的贡献。</td></tr>
+   <tr><th>改用预测位置</th><td>10 秒自回归生成中，渲染率从 0.897 降至 0.830，误画率从 0.031 升至 0.093。</td><td>此时匹配的是客户端发布的位置。即使渲染正确，坐标本身也可能偏离录像。</td></tr>
+   <tr><th>单独测试定位</th><td>在真实状态驱动的生成视频上，位置误差中位数从前 10 秒的 1.49 个身位增至第 50–60 秒的 2.64 个身位。</td><td>同一时段，直接读取真实录像的误差为 0.49 个身位。生成画面增加了定位难度。</td></tr>
+   <tr><th>真实位置下的记忆</th><td>30 秒后，启用记忆时 PSNR 为 14.16 dB，同一模型在推理时禁用记忆为 12.93 dB，从未训练记忆的模型为 12.96 dB。</td><td>固定权重开关记忆，差值为 1.23 dB。与单独训练的模型比较，差值为 1.20 dB。</td></tr>
+   <tr><th>五客户端闭环</th><td>30 秒后，启用记忆使匹配像素数从 31.1K 增至 44.3K，内点数从 18.8 增至 27.7。</td><td>记忆改善了视角间的对应关系，但与同步录像的匹配水平仍有明显差距。</td></tr>
+   <tr><th>H200 上的帧率</th><td>一人一卡，从 2 人到 16 人，每人帧率从 23.4 降至 18.7 FPS，单卡显存约 27 GiB。</td><td>包含解码，不含客户端相互等待的时间。机器总数和通信量也要计入部署预算。</td></tr>
+   <tr><th>训练激活显存</th><td>单视角样本为 11.3 GiB。联合生成 2、4、5 人分别为 22.5、64.7、100.9 GiB。</td><td>逐视角训练可以固定单个样本的大小。整局所有视角的总训练量还取决于采样方式。</td></tr>
   </tbody>
  </table></div>
  <figure><div class="sheet"><img width="603" height="146" src="figs/WorldCast-tab3_scene_state.png" loading="lazy" decoding="async" alt="WorldCast 表 3"></div>
-  <figcaption>表 3：场景记忆的整局消融（32 局 × 3 客户端），最后一行把记忆库换成真实画面，是实际无法达到的上限。<a href="https://arxiv.org/html/2610.12412v1#S4.T3">原文</a></figcaption></figure>
+  <figcaption>表 3　场景记忆的整局消融（32 局 × 3 客户端），最后一行把记忆库换成真实画面，用于估计记忆内容本身的影响。<a href="https://arxiv.org/html/2610.12412v1#S4.T3">原文</a></figcaption></figure>
  <figure><div class="sheet"><img width="618" height="192" src="figs/WorldCast-fig6_serving.png" loading="lazy" decoding="async" alt="WorldCast 图 6"></div>
-  <figcaption>图 6：在 H200 上服务 P 个玩家。WorldCast 每人一张卡；Gamma-World、Solaris 把全部玩家放在一张卡上（随机权重），流量按拆分到多卡的情形推算。<a href="https://arxiv.org/html/2610.12412v1#S4.F6">原文</a></figcaption></figure>
+  <figcaption>图 6　在 H200 上服务 P 个玩家。WorldCast 每人一张卡。Gamma-World、Solaris 把全部玩家放在一张卡上（随机权重），流量按拆分到多卡的情形推算。<a href="https://arxiv.org/html/2610.12412v1#S4.F6">原文</a></figcaption></figure>
 
- <h3>分析与局限</h3>
- <div class="cards">
-  <div class="card"><h4>未控制的变量</h4><ul>
-   <li>联合生成基线由作者重训，没有开源，只训练了一次，输入只有“每人一个状态 token”，也没有前景加权</li>
-   <li>速度：WorldCast 每人一张卡，对比方法的所有玩家共用一张卡并使用随机权重；模型规模为 5B 对 2B，分辨率也不同</li>
-   <li>玩家数 P ≤ 8 时的计时在单机共享内存上完成，不是真实网络；帧率扣除了锁步等待</li>
-   <li>表 3 中对照模型的最近上下文为 36 帧，WorldCast 为 12 + 4 帧，论文没有说明这一差别</li></ul></div>
-  <div class="card"><h4>局限</h4><ul>
-   <li>缺少“联合生成 + 相机对齐状态场”这一组合：标题中的分布式架构解决的是速度，画对其他玩家依靠的是状态场</li>
-   <li>从录像中获取的信息比论文列出的更多：首帧整局常驻，闪光和开镜标签也来自录像（<code class="m">worldcast/data/window.py:446-456</code>）</li>
-   <li>蒸馏时老师按 clip、学生按 noclip 编码视角操作（<code class="m">docs/training.md:312-313</code>）</li>
-   <li>只与联合生成方法比较，没有与论文 §2 自己列出的 MASS、MultiGen、MultiWorld 比较</li></ul></div>
-  <div class="card"><h4>已解决的问题</h4><ul>
-   <li>训练成本与人数无关，每卡推理成本恒定</li>
-   <li>发布最完整：代码、权重、数据和评测集全部公开，在 H20 上可以做到 bit 级复现</li>
-   <li>使用真人职业比赛数据，而不是 bot</li></ul></div>
-  <div class="card"><h4>尚未解决的问题</h4><ul>
-   <li>闭环运行时位置会漂移，一分钟约 2.6 个身位</li>
-   <li>闭环 30 秒后，各客户端之间的场景不再一致</li>
-   <li>只覆盖 CS2 的四张地图；没有命中、伤害、死亡逻辑；同屏最多只测到 4 人</li></ul></div>
- </div>
+ <h3>记忆改善了画质，两个客户端就能看见同一场景吗？</h3>
+ <p>表 3 给出真实位置，适合看记忆能否帮助模型重建录像中的场景。固定权重后，在 30 秒以后的片段中启用记忆，PSNR 提高 1.23 dB，配对的 95% 置信区间为 [0.91, 1.55]。如果只读自己的历史，PSNR 为 13.53 dB。允许检索别人的画面后，才达到 14.16 dB。</p>
+ <p>闭环时，各客户端的轨迹逐渐偏离原录像。这时更适合问，<b>两名玩家在同一时刻看到的区域，还能找到多少对应的像素？</b>启用记忆后，前 30 秒平均能匹配 92.1K 个像素，之后降至 44.3K。用真实录像作参照，同步画面为 163.1K，错开 10 秒后为 52.3K。生成结果在后半段低于错时参照，提示几何对应已经很弱。这些分段均值无法确定场景从哪一秒开始分化。</p>
+ <p>这里还要留意一小时演示使用的指标。VBench 衡量单路视频里的主体、背景和画面质量是否稳定。即便两条街道在各自的视频里都保持了一个小时，也仍有可能在同一个街角通向不同的地方。</p>
+ <p class="small">定位误差出自<a href="https://arxiv.org/html/2610.12412v1#A1.T6">表 6</a>，闭环评测见<a href="https://arxiv.org/html/2610.12412v1#S4.T4">表 4a</a>。表 6 使用真实状态驱动生成，再单独从生成视频估计位置。两项实验不能合并为一条闭环误差曲线。</p>
+
 </div></section>
 
 <section id="open"><div class="wrap">
- <h2>6　已尝试与尚未解决的问题</h2>
- <p>下表按第 1 节的五个要求，再加上玩家之间的交互和数据两项，把 11 篇工作的尝试和现状归到一起。</p>
- <div class="tw"><table class="stack wide">
-  <thead><tr><th>问题</th><th><span class="nw">已尝试的方法</span></th><th>现状</th></tr></thead>
+ <h2>6　开放问题</h2>
+ <p>现有工作已经能在给定位置时渲染其他玩家，也能在固定的硬件配置下测量单个视角的生成速度。更难判断的是，位置从哪里来、玩家离开后发生的变化能保存多久，以及同屏人数增加后动作还能否准确传递。下面是三个可以直接做对照的实验设想。</p>
+ <h3>6.1　玩家看不见的动作，会改变他稍后看到的世界吗？</h3>
+ <p>回到开头的空地。固定甲的首帧、转身轨迹和回访时刻，让乙在甲离开视野后随机执行三种操作。三组录像保持相同的总时长，用游戏引擎记录方块的位置和存在时间。</p>
+ <div class="tw"><table class="stack">
+  <thead><tr><th>乙的操作</th><th>甲转回来时应看到什么</th><th>可识别的错误</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">跨视角一致</span></th><td>联合生成在注意力里隐式学习<span class="nw">（Solaris、</span><span class="nw">Gamma-World、</span><span class="nw">MIRA、</span><span class="nw">WorldWeaver）</span>；其余工作用外部状态显式约束，<span class="nw">包括二维地图</span><span class="nw">（MultiGen）</span>、<span class="nw">VGGT 隐状态</span><span class="nw">（MultiWorld）</span>、<span class="nw">共享点云</span><span class="nw">（MetaWorld）</span>、<span class="nw">符号状态</span><span class="nw">（MASS）</span>、<span class="nw">mesh 加实体表</span><span class="nw">（Khora）</span><span class="nw">和相机对齐状态场</span><span class="nw">（WorldCast）</span></td><td><b>给定真实位置时基本解决</b>（WorldCast 对手渲染率 0.817，Khora 动作一致性 F1 0.90）；位置需要模型自己推进时仍未解决，WorldCast 闭环运行一分钟后位置漂移 2.6 个身位</td></tr>
-   <tr><th><span class="nw">长时一致与记忆</span></th><td><span class="nw">共享寄存器</span><span class="nw">（WorldWeaver）</span>、<span class="nw">场景记忆库</span><span class="nw">（WorldCast）</span>、<span class="nw">地图和 mesh</span><span class="nw">（MultiGen、</span><span class="nw">Khora）</span>、<span class="nw">符号状态</span><span class="nw">（MASS）</span></td><td><b>未解决</b>。多数评测不超过 13 秒；WorldCast 闭环运行 30 秒后各客户端之间已不一致，MASS 在 5–15 秒后与真值分叉；WorldCast 的记忆库在 30 秒后带来 +1.23 dB</td></tr>
-   <tr><th><span class="nw">人数扩展与成本</span></th><td><span class="nw">hub 中转</span><span class="nw">（Gamma-World）</span>；<span class="nw">一人一卡的分布式架构</span><span class="nw">（MASS、</span><span class="nw">Khora、</span><span class="nw">WorldCast）</span></td><td><b><span class="nw">推理成本已经解决</span></b>：WorldCast 从 2 人到 16 人帧率从 23.4 降到 18.7 FPS，Khora 从 1 人到 80 人从 37.3 降到 34.3 FPS；但质量都只在少数人上测过，联合路线训练老师的成本仍随人数平方增长</td></tr>
-   <tr><th><span class="nw">实时交互</span></th><td>用 Self Forcing 加 DMD 蒸馏到 4 步<span class="nw">（Solaris、</span><span class="nw">Gamma-World、</span><span class="nw">WorldWeaver、</span><span class="nw">WorldCast）</span>；<span class="nw">四个视角拼成网格、</span><span class="nw">单卡生成</span><span class="nw">（MIRA，</span><span class="nw">B200 上 20 fps）</span>；<span class="nw">一人一卡</span><span class="nw">（WorldCast、</span><span class="nw">Khora）</span></td><td><b><span class="nw">速度基本达标</span></b>，<span class="nw">但蒸馏阶段很脆弱</span>（WorldWeaver 拉长到 3000 步后训练崩溃），<span class="nw">记忆也还没有带进蒸馏</span></td></tr>
-   <tr><th><span class="nw">玩家之间的交互</span></th><td><span class="nw">在注意力里隐式学习</span>（Solaris 的 Building 类为 7 对 0 段）；通过记忆库每秒传递一次场景变化<span class="nw">（WorldCast）</span>；把游戏逻辑交给共享状态<span class="nw">（MASS、Agora-1）</span></td><td><b>未解决</b>。“动作是否作用到了正确的玩家”没有工作测量，MultiGen 等工作也没有说明命中、<span class="nw">死亡由谁判定</span></td></tr>
-   <tr><th>数据</th><td><span class="nw">脚本机器人数据引擎</span><span class="nw">（SolarisEngine）</span>；<span class="nw">机器人自对弈</span><span class="nw">（MIRA）</span>；<span class="nw">真人对局</span>（WorldCast 的 OpenCS2、MultiWorld 的 It Takes Two）；从单视角视频构造多人样本<span class="nw">（MetaWorld、</span><span class="nw">MultiGen）</span></td><td><b><span class="nw">部分解决</span></b>。分布式路线需要逐帧位置和地图几何，<span class="nw">离开游戏环境很难获得</span></td></tr>
-   <tr><th>评测</th><td><span class="nw">VLM 问答</span><span class="nw">（Solaris）</span>；<span class="nw">检测器</span><span class="nw">（WorldCast、</span><span class="nw">Khora）</span>；<span class="nw">跨视角几何指标</span><span class="nw">（CVC、</span><span class="nw">RPE、</span><span class="nw">X-view）</span></td><td><b>未解决</b>。<span class="nw">各篇自建测试集、</span><span class="nw">自行重训对比方法，</span>五种“一致性”的定义互不相同</td></tr>
+   <tr><th>什么都不做</th><td>空地</td><td>无中生有地生成了一块石头。</td></tr>
+   <tr><th>放下一块石头</th><td>指定位置有一块石头</td><td>模型恢复了首帧，却漏掉了乙的操作。</td></tr>
+   <tr><th>放下后再挖走</th><td>空地</td><td>模型检索到旧画面，把已被移除的石头重新画了出来。</td></tr>
   </tbody>
  </table></div>
+ <p>让甲分别在 1、5、30 和 60 秒后回访，同时检查乙的录像，确认操作确实发生。按延迟分别报告方块的漏检率、误检率和位置误差。若第二组表现好而第三组频繁出错，就有理由进一步检查记忆更新和检索，而非笼统归结为记忆太短。</p>
+ <h3>6.2　定位偏差会怎样传到其他视角？</h3>
+ <p>固定渲染器权重和输入动作，先给所有客户端真实轨迹，再只把乙的轨迹换成预测值，最后让所有客户端都自行定位。对同一批片段，同时报告乙的坐标误差、甲看到乙的位置误差以及丙看到乙的位置误差。若后两者随乙的定位误差一起增加，就可以进一步测试多视角校正是否有效。</p>
+ <h3>6.3　在线人数和同屏人数，哪一个更影响质量？</h3>
+ <p>同样是十人对局，十人分散在地图上和十人挤在同一扇门前，对渲染器的要求差别很大。可以先固定在线人数，逐步增加同屏人数，记录谁被漏掉、谁的身份发生了交换。再固定同屏人数增加远处的玩家，记录同步等待和端到端延迟。前一组主要检验状态表示的容量，后一组更容易观察通信开销。</p>
+
 </div></section>
 
 <section id="compare"><div class="wrap">
  <h2>7　横向对比</h2>
- <p>本节先从三个维度横向比较各篇工作：如何区分玩家、能记住多久、一致性用什么证明；然后汇总两条路线之间的直接对比，最后归纳对整个领域的认识。</p>
+ <p>把一名新玩家加入已有对局，需要给他分配身份、让其他人读到他的状态，还得决定他能看到此前发生过的哪些变化。比较不同方法时，需要同时核对身份编码、记忆长度和评测条件。</p>
 
- <h3>如何区分玩家</h3>
+ <h3>给新玩家分配身份，需要改动模型吗？</h3>
  <div class="tw"><table class="stack">
   <thead><tr><th>方法</th><th>论文</th><th><span class="nw">加人是否需要重训</span></th></tr></thead>
   <tbody>
    <tr><th><span class="nw">可学习的玩家 ID 表</span></th><td><span class="nw">Solaris、</span><span class="nw">WorldWeaver</span></td><td><span class="nw">需要，</span><span class="nw">表只有 2 行</span></td></tr>
-   <tr><th>RoPE 玩家维度 + 单纯形顶点</th><td><span class="nw">Gamma-World</span></td><td>顶点池大小 4 以内不需要；<span class="nw">第 5 人需要</span></td></tr>
+   <tr><th>单纯形旋转编码</th><td>Gamma-World</td><td>已有 4 个顶点可供分配。超过这一范围需要重新设计或扩展编码，效果尚未验证。</td></tr>
    <tr><th>网格位置 + 动作上的玩家嵌入</th><td>MIRA</td><td><span class="nw">需要，</span>嵌入和投影固定为 4 人</td></tr>
-   <tr><th>动作向量按 agent 下标旋转</th><td><span class="nw">MultiWorld</span></td><td><span class="nw">游戏版固定 2 人；</span>机器人版上限 8 个槽位</td></tr>
-   <tr><th>状态中的一行或一个槽位</th><td><span class="nw">Khora、</span><span class="nw">MASS、</span><span class="nw">MultiGen</span></td><td><span class="nw">不需要，</span><span class="nw">在状态中加一行即可</span></td></tr>
-   <tr><th>投影到画面上的身份通道</th><td><span class="nw">WorldCast</span></td><td><span class="nw">不需要；</span>每个 token 最多记录 2 人</td></tr>
+   <tr><th>动作向量按 agent 下标旋转</th><td><span class="nw">MultiWorld</span></td><td><span class="nw">游戏版固定 2 人。</span>机器人版上限 8 个槽位</td></tr>
+   <tr><th>状态记录或槽位</th><td>Khora、MASS、MultiGen</td><td>可以增加状态记录，仍受状态格式和计算预算约束。</td></tr>
+   <tr><th>投影到画面上的身份通道</th><td><span class="nw">WorldCast</span></td><td><span class="nw">不需要。</span>每个 token 最多记录 2 人</td></tr>
    <tr><th><span class="nw">身份参考图</span></th><td><span class="nw">MetaWorld</span></td><td><span class="nw">训练时为 2 路，</span>N 人只是在推理时改成环形结构</td></tr>
   </tbody>
  </table></div>
 
- <h3>能记住多久</h3>
+ <h3>上下文窗口之外，哪些信息还能保留？</h3>
  <div class="tw"><table class="stack">
-  <thead><tr><th>论文</th><th><span class="nw">直接可见的窗口</span></th><th><span class="nw">窗口外的载体</span></th><th><span class="nw">证据覆盖的最长时长</span></th></tr></thead>
+  <thead><tr><th>论文</th><th><span class="nw">直接可见的窗口</span></th><th><span class="nw">窗口外的载体</span></th><th><span class="nw">实际测试的时间范围</span></th></tr></thead>
   <tbody>
    <tr><th><span class="nw">Solaris</span></th><td><span class="nw">6 个 latent，</span><span class="nw">约 1.2 秒</span></td><td>无</td><td><span class="nw">12.85 秒的评测片段</span></td></tr>
    <tr><th><span class="nw">Gamma-World</span></th><td><span class="nw">24 个 latent，</span><span class="nw">约 4.7 秒</span></td><td>无（hub 每帧从头开始）</td><td>同上</td></tr>
    <tr><th><span class="nw">MetaWorld</span></th><td><span class="nw">整段 81 帧，</span><span class="nw">约 3.2 秒</span></td><td><span class="nw">外部提供的静态点云</span></td><td><span class="nw">单段视频</span></td></tr>
    <tr><th>MIRA</th><td><span class="nw">2–4 秒滚动窗口</span></td><td>无</td><td><span class="nw">5 分钟</span><span class="nw">（1B 单人模型，</span><span class="nw">只考察画质漂移）</span></td></tr>
    <tr><th><span class="nw">WorldWeaver</span></th><td><span class="nw">约 1.2 秒</span></td><td><span class="nw">256 个共享寄存器</span></td><td><span class="nw">12.85 秒</span></td></tr>
-   <tr><th><span class="nw">MultiGen</span></th><td>L 帧</td><td><span class="nw">静态地图 + 位姿</span></td><td><span class="nw">256 步；</span>4 人 30 分钟的运行只有延时视频</td></tr>
+   <tr><th><span class="nw">MultiGen</span></th><td>L 帧</td><td><span class="nw">静态地图 + 位姿</span></td><td><span class="nw">256 步。</span>4 人 30 分钟的运行只有延时视频</td></tr>
    <tr><th><span class="nw">MultiWorld</span></th><td><span class="nw">每块 81 帧，</span><span class="nw">约 1.35 秒</span></td><td><span class="nw">每块一份 VGGT 快照</span></td><td><span class="nw">2 倍窗口长度，</span><span class="nw">仅定性</span></td></tr>
    <tr><th>Khora</th><td><span class="nw">3 个 latent，</span><span class="nw">约 0.375 秒</span></td><td>mesh + 外观回写 + 实体表</td><td><span class="nw">80 帧，</span><span class="nw">约 2.5 秒</span></td></tr>
    <tr><th>MASS</th><td><span class="nw">只使用当前状态</span></td><td><span class="nw">状态本身</span></td><td>100–300 tick 内与真值分叉</td></tr>
-   <tr><th><span class="nw">WorldCast</span></th><td><span class="nw">12 个 latent，</span><span class="nw">3 秒</span></td><td>每人 64 条场景记忆，可以读取其他玩家的条目</td><td><span class="nw">整局 67–120 秒；</span>一小时的运行只考察画质</td></tr>
+   <tr><th><span class="nw">WorldCast</span></th><td><span class="nw">12 个 latent，</span><span class="nw">3 秒</span></td><td>每人 64 条场景记忆，可以读取其他玩家的条目</td><td><span class="nw">整局 67–120 秒。</span>一小时的运行只考察画质</td></tr>
   </tbody>
  </table></div>
- <p class="small">表中的“秒”按各篇的帧率和压缩率换算。只有 WorldCast 的整局评测有超过两分钟的数字。</p>
+ <p class="small">窗口时长按各模型的帧率和压缩率换算。12 秒的片段里如果每一秒都能看见对方，模型就不必记住 12 秒前的位置。因此，片段长度和遮挡后能保持记忆的时长需要分别记录。</p>
 
- <h3>一致性用什么证明</h3>
+ <h3>“一致性”在各篇论文中指什么？</h3>
  <div class="tw"><table class="res stack">
   <thead><tr><th>论文</th><th>指标</th><th><span class="nw">能说明什么</span></th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">Solaris、</span><span class="nw">WorldWeaver</span></th><td><span class="nw">VLM 五类测试</span></td><td><span class="nw">有标准答案，</span>但每类只有 32–64 段，Consistency 的反侧一半题目几乎不需要跨玩家信息</td></tr>
+   <tr><th>Solaris、WorldWeaver</th><td>五类 VLM 问答</td><td>对照脚本检查互动。每类只有 32–64 段，反向转身时画面不同就可能通过。</td></tr>
    <tr><th><span class="nw">MultiGen</span></th><td>VLM 判断对手是否出现</td><td><span class="nw">二值判断，</span><span class="nw">不考虑位置</span></td></tr>
-   <tr><th><span class="nw">MetaWorld</span></th><td><span class="nw">基于点云配准的 CVC</span></td><td>Khora 使用同类指标时，五个模型的全距只有 0.008，<span class="nw">没有区分度</span></td></tr>
-   <tr><th><span class="nw">MultiWorld</span></th><td>RPE</td><td>测量单路视频的几何稳定性，<span class="nw">而非跨视角一致性</span></td></tr>
-   <tr><th>MASS</th><td>解析成网格后的 X-view</td><td><span class="nw">最严格，</span><span class="nw">但只适用于网格游戏；</span>X-view = 0 由结构保证</td></tr>
+   <tr><th>MetaWorld</th><td>点云配准后的 CVC</td><td>估计跨视角几何与颜色的吻合程度。Khora 的错配实验提示，指标对视角变化的敏感性需要单独验证。</td></tr>
+   <tr><th>MultiWorld</th><td>重投影误差 RPE</td><td>检查单路几何稳定性，无法直接反映两路视频是否一致。</td></tr>
+   <tr><th>MASS</th><td>语义网格的 X-view</td><td>检测同时刻各视角恢复出的状态是否相符。真值偏差由另一项指标衡量。</td></tr>
    <tr><th>Khora</th><td>检测另一名玩家的 F1、<span class="nw">方向和姿态</span></td><td>推理时提供了真实位姿和轨迹，测量的是“按给定状态画出玩家”的能力</td></tr>
-   <tr><th><span class="nw">WorldCast</span></th><td>Rendered / Unmatched；<span class="nw">闭环 Mat. Pix.、</span><span class="nw">Inliers、</span><span class="nw">深度一致性</span></td><td><span class="nw">最完整；</span><span class="nw">闭环运行 30 秒后，</span>指标已低于“相隔 10 秒的真实画面”这一参照</td></tr>
+   <tr><th>WorldCast</th><td>玩家检测、像素匹配与深度</td><td>区分是否按指定位置渲染，以及闭环时两路画面能否在几何上互相对应。</td></tr>
    <tr><th><span class="nw">Gamma-World、</span><span class="nw">MIRA、</span><span class="nw">Agora-1</span></th><td>无</td><td><span class="nw">只有画质指标或定性图</span></td></tr>
   </tbody>
  </table></div>
 
- <h3>两条路线的直接对比</h3>
- <p>下表汇总所有“一方分布式生成、一方联合生成”的对比，并检查两边获得的输入信息是否相同：</p>
+ <h3>对照实验能否分离架构的作用？</h3>
+ <p>判断哪种生成方式更有优势，理想的对照是让两种模型看到同样的数据，使用相同的状态编码和训练目标，只允许跨视角通信方式发生变化。现有的五组比较各自控制了其中一部分条件。</p>
  <div class="tw"><table class="res stack">
-  <thead><tr><th>对比</th><th>结果</th><th><span class="nw">两边信息是否相同</span></th></tr></thead>
+  <thead><tr><th>实验</th><th>论文报告的结果</th><th>还改变了什么？</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">WorldCast 表 1</span></th><td>渲染率 0.817 对 0.074 / 0.056，<span class="nw">分布式更好</span></td><td><span class="nw">不同：</span>WorldCast 使用相机对齐状态场，换成 token 后降到 0.093</td></tr>
-   <tr><th><span class="nw">MultiGen 表 2</span></th><td>对手出现准确率 75.4% 对分屏基线 65.3%，<span class="nw">分布式更好</span></td><td><span class="nw">不同：</span>MultiGen 读取共享位姿</td></tr>
-   <tr><th><span class="nw">MASS 表 2</span></th><td>X-view 0.000 对 MultiWorld 0.984，<span class="nw">分布式更好</span></td><td><span class="nw">不同：</span>MASS 额外得到引擎真值状态的监督</td></tr>
-   <tr><th><span class="nw">MultiWorld 表 1</span><span class="nw">（机器人）</span></th><td>RPE 1.52 对联合生成的 0.82，<span class="nw">联合生成更好</span></td><td><span class="nw">大致相同</span><span class="nw">（两边都只有动作）</span></td></tr>
-   <tr><th><span class="nw">MetaWorld 表 2</span></th><td>CVC 0.800 对两路独立生成的 0.736，<span class="nw">联合生成更好</span></td><td><span class="nw">相同</span><span class="nw">（使用同一份点云）</span></td></tr>
+   <tr><th>WorldCast 表 1</th><td>渲染率为 0.817，帧拼接和联合注意力分别为 0.074、0.056。</td><td>各组都有真实位置，但状态编码和前景损失不同。</td></tr>
+   <tr><th>MultiGen 表 2</th><td>对手出现准确率为 75.4%，分屏基线为 65.3%。</td><td>MultiGen 可以读取共享位姿，对照组没有等价的几何条件。</td></tr>
+   <tr><th>MASS 表 2</th><td>X-view 为 0.000，MultiWorld 为 0.984。</td><td>MASS 有额外的引擎状态监督，且两者都分别渲染视角。这组对照主要比较状态表示。</td></tr>
+   <tr><th>MultiWorld 表 1</th><td>机器人任务的 RPE 为 1.52，拼接视角为 0.82。</td><td>全局状态编码和视角交互方式不同。RPE 只在单路视频上计算。</td></tr>
+   <tr><th>MetaWorld 表 2</th><td>CVC 为 0.8001，去掉跨分支注意力后为 0.7358。</td><td>共享点云保持不变。这组对照更接近单独测量跨视角通信的作用。</td></tr>
   </tbody>
  </table></div>
- <p class="small">分布式路线在质量上的每一次胜出，都伴随着更多的显式状态；在输入信息相同的两组比较里，网络内部的跨视角交换反而更好，只是证据偏弱。分布式路线真正不可替代的是成本：每张卡的算力、显存和训练显存都与人数无关。</p>
+ <p>其中最值得放在一起读的是 WorldCast 和 MetaWorld。前者保留分布式生成，改变位置信息的表示，发现相机投影很重要。后者保留共享几何，移除跨分支注意力，发现两个视角之间的通信仍有帮助。两项结果可以同时成立，因为它们改变的是两个不同的变量。</p>
+ <h3>还缺哪一组对照？</h3>
+ <p>在同一套数据和骨干网络上，可以分别训练下列四个版本。固定每名玩家可见的状态字段、可见性标签、前景损失和训练预算，再按同一批对局配对评测。</p>
+ <div class="tw"><table class="stack">
+  <thead><tr><th>生成方式</th><th>每名玩家一个状态 token</th><th>相机对齐的状态场</th></tr></thead>
+  <tbody>
+   <tr><th>逐视角生成</th><td>让模型学习从坐标到图像的映射。</td><td>先将玩家投影到当前相机，再生成画面。</td></tr>
+   <tr><th>联合生成</th><td>允许各视角在去噪时交换特征。</td><td>保留投影，同时允许各视角交换特征。</td></tr>
+  </tbody>
+ </table></div>
+ <p>同一行的差值反映空间编码的作用，同一列的差值反映跨视角通信的作用。如果对齐状态场后，联合生成仍能提高遮挡后重现、放置和移除方块等任务的通过率，就说明各视角交换的特征里，还有位置以外的有效信息。这是待验证的假设。</p>
 
- <h3>对领域的认识</h3>
- <div class="cards">
-  <div class="card"><h4>一致性取决于输入给网络的信息</h4><p>WorldCast 把状态场换成每人一个 token 后，渲染率从 0.763 降到 0.093；Khora 清空他人的状态图后，F1 从 0.90 降到 0.0087；MetaWorld 的一致性有 92% 来自共享点云。把其他玩家的位置投影到自己的画面坐标上，比任何跨视角注意力结构都更有效。“联合生成 + 相机对齐状态场”这一组合目前还没有工作尝试。</p></div>
-  <div class="card"><h4>成本问题已有答案</h4><p>要扩展到 10 人以上，目前只有“每张卡只生成一名玩家”的结构可行：WorldCast 和 Khora 已分别实测到 16 人和 80 人。联合路线中速度最好的 MIRA 依靠低分辨率 latent 和固定的 4 人；Gamma-World 的稀疏化只作用于推理端，并且在 4 人以上才划算。</p></div>
-  <div class="card"><h4>“可扩展到很多人”的说法都没有在多人上测过质量</h4><p>Gamma-World 的 4 人结果只有定性图，MultiGen 的定量结果只有 2 人，MASS 的画面对比只有 2 人，Khora 的 8 视角只有 159 例，WorldCast 同屏最多测到 4 人。速度可以扩展，质量尚未得到证明。</p></div>
-  <div class="card"><h4>长时一致性是最大的空白</h4><p>多数评测片段不超过 13 秒；WorldCast 闭环运行半分钟后各客户端之间已不再一致，MASS 的符号状态在 5–15 秒后与真值分叉。还没有一篇工作在分钟级时长上证明过多人一致性。</p></div>
-  <div class="card"><h4>没有共同基准</h4><p>各篇自建测试集并自行重训对比方法（WorldCast、Khora、MASS、WorldWeaver 都是如此），WorldWeaver 表中还有一行数字与 Solaris 逐位相同。跨论文的数字不能用于排名。</p></div>
-  <div class="card"><h4>越往后的工作越依赖特权信息</h4><p>所依赖的信息包括玩家位置（WorldCast、Khora）、地图几何（MultiGen、Khora，以及 WorldCast 的可见性和记忆掩码）和游戏内部状态（MASS、Agora-1）。研究门槛正在从算力转向数据（推断）。</p></div>
-  <div class="card"><h4>论文与代码存在系统性不一致</h4><p>Gamma-World 的 RoPE 维度切分在论文中为 64 / 32 / 16 / 16，代码中为 22 / 22 / 42 / 42；Solaris 的动作模块只出现在前 15 个块；MIRA 有论文没有写的“干净上一帧”输入通道；MultiWorld 游戏版的动作没有时间位置编码。结构细节应以代码为准。</p></div>
-  <div class="card"><h4>bot 数据占主流</h4><p>11 篇中只有 MultiWorld（双人成行）和 WorldCast（职业比赛回放）使用真人数据；bot 数据的视角分布较窄，Solaris 自述其数据“严重偏向快转”。</p></div>
-  <div class="card"><h4>速度对比大多不对等</h4><p>分布式方法一人一卡，对比方法则把所有人放在一张卡上；按每卡出帧数计算，2 人时 Gamma-World 的 26.0 帧/s 反而高于 WorldCast 自己的 23.4。</p></div>
- </div>
 </div></section>
 
 <section id="base"><div class="wrap">
- <h2>8　微调底座的选择</h2>
- <p>选择底座时考虑六个要求：开源权重和训练代码、能扩展到更多玩家、跨视角一致、长时记忆、实时，以及数据容易获得。同时提供权重和训练代码、可以直接起步的只有 Solaris、Gamma-World、WorldCast、MultiWorld 四篇；MIRA 有代码但没有官方权重；其余六篇只能借鉴设计。</p>
-
+ <h2>8　如何选择微调模型</h2>
+ <p>如果手里只有两路 Minecraft 录像和对应的按键，想研究乙放下的方块能否被甲看见，我会先选 Solaris。若数据来自 CS2 回放，能逐帧读到每名玩家的位置，想研究遮挡后的重现和多客户端同步，我会先选 WorldCast。两项实验要验证的能力不同，需要的数据也不同。</p>
  <div class="pick">
-  <h3>首选底座：WorldCast</h3>
-  <p>它是唯一一篇在实时性、扩展人数的成本、长时记忆和跨视角一致性四项上都有实测数字，并同时放出权重、训练代码、训练数据和评测数据的工作。</p>
-  <div class="cards">
-   <div class="card"><h4>成本不随人数增长</h4><p>每个客户端显存约 27 GiB，注意力算力 5.9 TFLOP/s，从 2 人到 16 人保持不变；训练样本始终只含一个玩家，激活显存为 11.3 GiB（同一模型做 5 人联合生成需要 100.9 GiB）。</p></div>
-   <div class="card"><h4>实时性有实测</h4><p>每人一张 H200 时，从 2 人到 16 人帧率从 23.4 降到 18.7 FPS；在 H20 上三个客户端锁步运行为 14.7 FPS（<code class="m">docs/demo.md:854-856</code>）。</p></div>
-   <div class="card"><h4>一致性依赖一个可迁移的部件</h4><p>这个部件是相机对齐状态场：只要有玩家位置就能使用，CS2 回放、自研游戏和机器人定位都能提供。换成“每人一个 token”后，渲染率从 0.763 降到 0.093。</p></div>
-   <div class="card"><h4>唯一有可继续改进的窗口外记忆</h4><p>共享场景记忆库在 30 秒后带来 +1.23 dB 的提升，置信区间不含 0；相比之下，Solaris 只有 1.2 秒的窗口，Gamma-World 约 4.7 秒。</p></div>
-  </div>
-  <p class="small">代价：模型内部没有任何跨玩家注意力，状态场只记录位置、朝向、队伍、武器、按键等 23 个通道，其他玩家搭建的方块只能依靠每秒一条记忆传递；闭环运行一分钟后位置漂移 2.6 个身位（身位为玩家身体宽度，32 个游戏单位，约 0.61 米）；整局 FVD 在加入记忆后反而更差（89.3 对 78.4）。</p>
+  <h3>什么时候优先选 WorldCast？</h3>
+  <p>当研究问题是定位误差和记忆如何影响跨视角一致性，并且能获得位姿与场景几何时，WorldCast 提供了一组有用的对照。它公开了视频生成器的训练代码、权重和 OpenCS2 数据。可以固定生成器，分别替换位置来源和记忆来源，观察误差从哪里开始增大。</p>
+  <p>我会先在同一批对局上关闭记忆，测试真实位置与预测位置。然后固定位置来源，依次允许模型读取自己的历史、所有玩家的历史。这样可以分别估计定位、单人记忆和跨玩家记忆的影响。所有设置都需要报告玩家渲染率、误画率和几何匹配结果。</p>
+  <p class="small">迁移成本主要在数据和状态估计上。新地图需要碰撞几何和适配过的位置头，公开仓库没有完整的状态模型与深度头训练脚本。若引擎本身能提供真实位姿，可以先单独测试渲染器。</p>
  </div>
+ <h3>其他三种起点</h3>
 
- <h3>备选底座</h3>
  <div class="tw"><table class="stack">
-  <thead><tr><th>备选</th><th>比 WorldCast 更合适的情况</th><th><span class="nw">需要接受的代价</span></th></tr></thead>
+  <thead><tr><th>模型</th><th>适合研究的问题</th><th>复现条件与限制</th></tr></thead>
   <tbody>
-   <tr><th><span class="nw">Gamma-World</span></th><td><span class="nw">Minecraft，</span><span class="nw">人数不超过 4，</span>只有“同步视频 + 动作”而没有可靠的位置信息；希望玩家在模型内部交换信息<span class="nw">（例如一人建造、</span><span class="nw">另一人看到）</span>；<span class="nw">使用 PyTorch。</span>2 人时单卡输出 26.0 帧 / 秒，高于 WorldCast 的单卡出帧数</td><td><span class="nw">一致性没有定量指标；</span>4 人只有一张定性图；2 人时 hub 比密集注意力慢 32%；推理还需要 7B 的文字编码器</td></tr>
-   <tr><th><span class="nw">Solaris</span></th><td><span class="nw">Minecraft、</span><span class="nw">2 人，</span>需要“数据 + 引擎 + 评测 + 全阶段权重”的现成全套，先搭建一个可比较的基线；<span class="nw">有 TPU 可用</span></td><td><span class="nw">训练只支持 TPU；</span><span class="nw">人数固定为 2；</span><span class="nw">记忆 1.2 秒；</span><span class="nw">没有速度数字</span></td></tr>
-   <tr><th><span class="nw">MultiWorld</span></th><td><span class="nw">多机械臂共享工作台、</span><span class="nw">视角重叠大、</span><span class="nw">可以接受离线生成；</span>它是唯一放出多机器人权重和全量机器人数据的工作</td><td><span class="nw">不实时；</span><span class="nw">没有记忆；</span>机器人训练脚本未发布；<span class="nw">非商用许可</span></td></tr>
+   <tr><th>Gamma-World</th><td>只有同步画面和动作，希望用 PyTorch 比较密集注意力与 hub 注意力，或从双人扩展到四人。</td><td>需要补充四人一致性评测。双人时 hub 延迟更高，公开实现还需加载 7B 文本编码器。</td></tr>
+   <tr><th>Solaris</th><td>想在双人 Minecraft 中改变一名玩家的操作，观察另一名玩家的画面如何响应。</td><td>采集引擎、数据、各阶段权重和评测脚本齐全。公开训练代码依赖 TPU，直接可见的历史约 1.2 秒。</td></tr>
+   <tr><th>MultiWorld</th><td>多台机械臂共享工作台，希望用同步图像估计全局状态，可以接受离线生成。</td><td>有机器人权重和数据。机器人训练脚本未公开，需核对非商用许可。</td></tr>
   </tbody>
  </table></div>
- <p class="small">不适合作为底座、但值得借鉴的设计有：MIRA 的四人联合生成代码和 DINOv3 编解码器；WorldWeaver 不加监督的共享寄存器（World Score 从 81.0 提高到 95.5）；MetaWorld 把拍摄者视为另一名玩家的数据构造方式；Khora 和 MASS 的“中心状态 + 各自渲染”分工。</p>
+ <p class="small">对尚无完整权重的模型，也可以单独验证其中的设计。例如在 Solaris 上加入 WorldWeaver 的无额外监督寄存器，或参考 MIRA 的 DINOv3 编解码器降低每个视角的 token 数。</p>
 
- <h3>按目标环境选择</h3>
- <p><b>第一个分岔是能否获得每个玩家的逐帧位置。</b>能获得时，WorldCast 的结构可以直接受益；无法获得时，只能依靠联合注意力在模型内部学习（Solaris、Gamma-World），成本随人数增长。</p>
+ <h3>迁移到新环境前，先核对可用数据</h3>
+ <p>训练时能从回放中读取的字段，部署时未必存在。例如回放可以直接告诉模型一面墙后有没有其他玩家，在线客户端却只能根据已经收到的信息推测。这个区别决定了需要训练哪些部件。</p>
  <div class="cards">
-  <div class="card"><h4>Minecraft</h4><p>不超过 4 人且只有视频和动作时，从 Gamma-World 起步；2 人场景先搭建基线时用 Solaris；需要更多玩家时，把 WorldCast 的状态场和记忆库移植过来。</p><p class="scn">数据：Solaris 的双人训练集（332 GB）加上用 SolarisEngine 自行采集的数据；SolarisEngine 每帧记录 x / y / z / yaw / pitch，位置信息现成可用。Minecraft 的世界可编辑，几何会随时间变化，可见性和记忆掩码需要相应修改。</p></div>
-  <div class="card"><h4>CS2</h4><p>直接微调 WorldCast。</p><p class="scn">数据：OpenCS2（CC BY 4.0）；地图碰撞网格需要从自己的游戏文件导出。模型只在四张地图上训练过，新地图需要重训位置头，而状态模型的训练代码没有发布。</p></div>
-  <div class="card"><h4>自研游戏或仿真</h4><p>采用 WorldCast 的结构，位置直接使用引擎真值，绕开状态模型。</p><p class="scn">数据：由引擎导出第一人称视频、逐 tick 的全员位姿和操作、场景几何和深度，并用脚本 bot 批量运行。命中、伤害等判定留在游戏服务器中计算，再输入状态场。</p></div>
-  <div class="card"><h4>机器人或自动驾驶</h4><p>多机械臂、视角重叠大时，使用 MultiWorld 的机器人权重（离线生成）；多车分散在大场景中且需要实时，采用 WorldCast 的结构。</p><p class="scn">数据：RoboFactory 仿真；自动驾驶需要自备视频、定位和地图，11 篇中没有一篇使用过这类数据。</p></div>
+  <div class="card"><h4>Minecraft</h4><p>可用 Solaris 的双人训练集（332 GB），也可以用 SolarisEngine 采集每帧的位置和朝向。若引入投影状态场，搭建和拆除方块后还须同步更新几何、可见性和记忆掩码。</p></div>
+  <div class="card"><h4>CS2</h4><p>OpenCS2 提供职业比赛回放和状态记录，地图碰撞网格需从游戏文件中导出。可先在已有的四张地图上检验定位和记忆，再单独评估新地图。</p></div>
+  <div class="card"><h4>自研游戏或仿真</h4><p>由引擎导出第一人称视频、逐步操作、全员位姿、场景几何和深度。让服务器统一判定命中、伤害和死亡，再将结果提供给各视角的生成器。</p></div>
+  <div class="card"><h4>机器人与自动驾驶</h4><p>多机械臂可以从 RoboFactory 和 MultiWorld 的离线权重开始。若迁移到多车场景，还需要同步视频、定位和地图。本文收录的工作均未验证这种迁移。</p></div>
  </div>
 
- <h3>以 WorldCast 为底座的改进方向</h3>
- <div class="cards">
-  <div class="card new"><h4>更可靠的位置来源</h4><p><span class="k">改动</span>有真值位置的环境直接用真值驱动状态场；没有真值时，加入基于其他玩家观测的交叉校正：A 的画面中检测到 B 时，把 A 估计的 B 的位置并入 B 的滤波。</p><p><span class="k">依据</span>在生成视频上，60 秒时位置的中位误差为 2.64 个身位，只有 39% 在 2 个身位以内（表 6）；改用预测位置后，误画率从 0.031 升到 0.093（表 2）。</p><p><span class="k">验证</span>报告 10 / 30 / 60 秒的位置误差；在预测位置下，两个客户端对第三名玩家的视线分歧仍应小于一个身位（按表 15 的口径）。</p></div>
-  <div class="card new"><h4>把记忆带进蒸馏</h4><p><span class="k">改动</span>在阶段 4 加入记忆帧和射线相机，老师和 critic 换成带记忆训练的阶段 2s 检查点。</p><p><span class="k">依据</span>发布的阶段 4 不含记忆帧（<code class="m">docs/training.md:305-308</code>）；把记忆库换成真实帧时，30 秒后为 14.91，当前为 14.16，仍有 0.75 dB 的提升空间。</p><p><span class="k">验证</span>按表 3、表 18 的协议报告配对差和置信区间；整局 FVD 不应再比不带记忆的模型差。</p></div>
-  <div class="card new"><h4>多条检索与相对时间编码</h4><p><span class="k">改动</span>每块检索 2–3 条记忆；记忆帧的时间位置改为相对时间编码或来源客户端编码。</p><p><span class="k">依据</span>目前每块只检索 1 条，覆盖率只达到“其他玩家最佳条目”的 0.81；记忆帧在窗口中的位置固定为 1–4（<code class="m">window.py:7-8</code>）。</p><p><span class="k">验证</span>比较闭环 30 秒后的匹配点数（遮掉武器和手）与“相隔 10 秒的真实画面”的参照值 52.3K；增加“间隔 30 / 60 / 120 秒回访同一地点”的测试。</p></div>
-  <div class="card new"><h4>放宽人数瓶颈</h4><p><span class="k">改动</span>把每个 token 记录的玩家数从 2 扩展到 3–4，把人数通道的上限从 4 提高，或把状态场的分辨率提高一级。</p><p><span class="k">依据</span>每个 token 只合成 2 名玩家（<code class="m">field.py:13-26</code>）；同屏最多只测到 4 人；对状态场做 2 × 2 池化后，渲染率从 0.763 降到 0.708。</p><p><span class="k">验证</span>按同屏人数分组报告，补充 5–8 人的情况；整局评测中让 10 名玩家全部运行客户端。</p></div>
-  <div class="card"><h4>动作空间适配</h4><p><span class="k">改动</span>重建控制嵌入的第一层 <code class="m">Linear(900, 1024)</code> 和状态场中的 9 个 CS2 按键通道，保留每个块的 AdaLN 低秩适配器；所有阶段统一视角编码方式。</p><p><span class="k">依据</span>老师使用 clip 编码、学生使用 noclip 编码，二者不一致（<code class="m">docs/training.md:312-313</code>）；阶段 1 的权重没有发布，单人预热只能从阶段 2 开始。</p><p><span class="k">验证</span>使用 MIRA 的动作可恢复率（ARR），按键分别报告；推理时关闭状态场，渲染率应接近 0。</p></div>
-  <div class="card"><h4>补齐三条数据管线</h4><p><span class="k">改动</span>补齐逐 tick 的全员位姿、场景几何（用于可见性和记忆掩码）和深度（用于监督深度头）；自行编写状态模型和深度头的训练代码。</p><p><span class="k">依据</span>这两部分只发布了权重（<code class="m">docs/training.md:8-9</code>）；位置头按地图网格分类，更换地图需要重训。</p><p><span class="k">验证</span>按表 9 画出 64k / 384k / 1.6M 个窗口下的渲染率曲线，据此决定采集多少数据（原环境中从 0.617 提高到 0.817）。</p></div>
-  <div class="card"><h4>先建立评测，再修改模型</h4><p><span class="k">改动</span>建立四项评测：用重新微调的检测器计算渲染率和误画率；闭环匹配点（附“同一时刻”和“相隔 10 秒”两条参照）；Solaris 式问答，Consistency 的同侧与反侧分开报告；使用多个种子并报告置信区间。</p><p><span class="k">依据</span>三篇之间没有共同的评测；检测器只在 Dust2 上验证过；Solaris 只使用一个生成种子。</p><p><span class="k">验证</span>先在未修改的底座上得到基线和种子间方差，之后每处改动都报告配对差。</p></div>
-  <div class="card"><h4>省去每块的重新预填</h4><p><span class="k">改动</span>滚动保留最近上下文的 KV，只替换记忆段（需要配合相对时间编码）；确定使用哪个解码器，并写进评测口径。</p><p><span class="k">依据</span>在 H20 上，预填耗时 492 ms，与 4 步去噪的 475 ms 相当；Wan2.2 VAE 解码一块需要 1,423 ms，小解码器只需 8 ms，但只有 26.1 dB。</p><p><span class="k">验证</span>按表 7 的口径报告帧率，另外报告锁步帧率（基线为 14.7 FPS）。</p></div>
- </div>
- <p class="small">“依据”中的数字和代码行来自 WorldCast 原文和仓库 ac3e610；各项改动的效果需要实验确认。带框的四项与一致性、记忆和人数扩展最直接相关。</p>
+ <h3>以 WorldCast 为例，怎样安排第一轮实验？</h3>
+ <p>我会先选一条有遮挡、离开和回访的短路线，让两名玩家先后经过同一个路口。再从相同的初始画面和操作出发，改变定位或记忆中的一个条件。下面按实验结果列出下一步可以检验的假设。</p>
+ <div class="tw"><table class="stack">
+  <thead><tr><th>观察到的现象</th><th>下一组对照</th><th>检查方式</th></tr></thead>
+  <tbody>
+   <tr><th>换成预测位置后误画增多</th><td>当甲看到乙时，用甲估计的相对位置校正乙的定位。保留只用自身画面定位的版本。</td><td>比较 10、30、60 秒时的位置误差，并检查两名观察者对第三名玩家的位置判断相差多远。</td></tr>
+   <tr><th>回访时检索到过时画面</th><td>当前每块只查一条记忆，记忆帧固定占用位置 1–4。先单独加入相对时间编码，再测试每块查两至三条记忆。</td><td>隔 30、60、120 秒回访同一地点，记录误恢复旧状态的比例，同时比较遮掉武器和手后的匹配像素数。</td></tr>
+   <tr><th>蒸馏后记忆收益减小</th><td>原版第四阶段没有记忆帧。可以在蒸馏时加入记忆帧和相机射线，用阶段 2s 的权重初始化教师与分数估计器。</td><td>在蒸馏前后分别开关记忆，对比 30 秒以后的配对差值，并检查整局 FVD。</td></tr>
+   <tr><th>玩家交错时出现漏检</th><td>原状态场每个 token 最多记录两名玩家。分别增加每个位置的容量和状态场的空间分辨率。</td><td>按同屏人数分组，补充 5–8 人聚集的片段。分别报告漏检率、身份交换次数和耗时。</td></tr>
+  </tbody>
+ </table></div>
+ <h3>复现时还要核对哪些实现细节？</h3>
+ <dl class="kv">
+  <dt>操作编码</dt><dd>更换游戏时要同步调整控制嵌入的第一层 <code class="m">Linear(900, 1024)</code> 和状态场里的 9 个按键通道。教师和学生对视角增量的裁剪设置也需核对（<code class="m">docs/training.md:312–313</code>）。可以逐键报告动作恢复率。</dd>
+  <dt>训练数据</dt><dd>先检查位姿、几何、深度能否按时间对齐，再决定采集规模。原文表 9 中，训练窗口从 6.4 万个增至 160 万个时，渲染率从 0.617 提高到 0.817。新环境需要重新绘制这条曲线。</dd>
+  <dt>评测与许可</dt><dd>检测器在 Dust2 上验证过，换地图后应先用真实录像检查误检与漏检。复用代码和检测器时，分别核对 Apache-2.0 和 AGPL-3.0 许可。</dd>
+  <dt>实际延迟</dt><dd>在 H20 上，每块预填约 492 ms，四步去噪约 475 ms。完整 VAE 与小型解码器的耗时分别为 1,423 ms 和 8 ms。复用近期 KV 时还需校验位置编码，测速则应注明解码器，并对照三客户端同步运行的 14.7 FPS（<code class="m">docs/demo.md:854–856</code>）。</dd>
+ </dl>
+ <p class="small">这里的改动均为实验建议。实现细节对应 WorldCast 仓库的 <a href="https://github.com/Ziyang-Ye/WorldCast/tree/ac3e610">ac3e610 版本</a>。公开权重从阶段 2 开始，状态模型和深度头的发布范围见该版本的 <code class="m">docs/training.md</code>。</p>
 
- <h3>常见风险</h3>
- <div class="cards">
-  <div class="card"><h4>离开 CS2 的代价</h4><ul>
-   <li>三条数据管线需要自行补齐；在可编辑的世界（如 Minecraft）中，还要处理几何随时间的变化。</li>
-   <li>只能从阶段 2 起步，生成器有 5.1B 参数，画面风格离 CS2 越远，需要的重训越多。</li></ul></div>
-  <div class="card"><h4>容易高估的数字</h4><ul>
-   <li>“十倍渲染率”来自投影状态场，而不是分布式架构本身；“联合生成 + 投影状态场”这一组合还没有工作尝试。</li>
-   <li>23.4 FPS 不包含锁步等待时间，玩家数 P ≤ 8 时使用单机共享内存；在线演示中 10 人时每个 worker 接收约 56 Mbit/s，约为论文中流量的 19 倍。</li>
-   <li>闭环运行半分钟后，各客户端之间已不再一致。</li></ul></div>
-  <div class="card"><h4>没有游戏逻辑</h4><p>命中、伤害和死亡不由任何部件负责；评测时，没有运行客户端的玩家全部按录像行动。要做成可玩的系统，需要在外部接入一个权威服务器（即 MASS、Agora-2 的分工方式）。</p></div>
-  <div class="card"><h4>指标与许可</h4><p>渲染率只检查画面中是否有人，不检查队伍、身份和朝向；玩家检测器采用 AGPL-3.0 许可，与代码的 Apache-2.0 不同。</p></div>
- </div>
 </div></section>
 
 <section id="limits"><div class="wrap">
  <h2>9　本文的局限</h2>
- <p>数字全部取自论文和官方代码，没有复现任何实验；论文与代码不一致处以代码为准。MultiGen、WorldWeaver、MASS、Khora 没有公开代码，MetaWorld 只公开了单人阶段，Agora-1 只有博客，这几篇的结构细节只能按论文或博客描述。11 篇中有 8 篇发表于 2026 年 5 月以后，结论可能随论文版本和代码更新而变化，例如 MIRA 的代码发布后模型结构或训练设置又改过四次。</p>
+ <p>本文采用截至 2026 年 11 月 30 日可获得的论文、博客和公开实现，没有独立复现实验。文中的片段数和部分窗口时长由原文数据换算。不同工作使用的环境、动作空间和测试集差异很大，跨论文比较主要用于分析实验设计。</p>
+ <p>在这一时间范围内，MultiGen、WorldWeaver、MASS 和 Khora 缺少可运行的公开实现，MetaWorld 仅公开单人阶段，Agora-1 主要依据技术博客和后续报告。对论文与代码有差异的地方，本文注明了所读版本的行为。公开配置也未必就是论文训练时使用的配置。</p>
 </div></section>
 
 <section id="conclusion"><div class="wrap">
- <h2>10　核心结论</h2>
- <p class="one">多人世界模型的一致性目前主要来自显式的位置投影，而不是跨视角注意力；分布式架构解决了成本随人数增长的问题，但长时一致和统一评测仍是空白。</p>
+ <h2>10　结论</h2>
+ <p class="one">如果甲每次转身都看见和首帧一模一样的空地，模型看起来有很好的记忆，却也可能从头到尾都忽略了乙。</p>
+ <p>联合生成提供了传递动作影响的途径，共享状态让多个视角可以独立渲染。WorldCast 的实验表明，将位置投影到相机坐标中有助于画准其他玩家。MetaWorld 的实验则表明，即使已有共享几何，视角间交换特征仍有收益。这两种机制值得放到同一个模型里比较。</p>
+ <p>因此，我会把下一组实验留给同一片空地。固定甲的初始画面和整段操作，只让乙在甲看不见的地方做出不同选择。一分钟后，甲回到原地。乙留下的石头应该还在，挖走的那一块则不该再出现。</p>
+
 </div></section>
 
 </main>
-<footer><div class="wrap">图表截自各篇论文的 arXiv PDF（Agora-1 的图来自 Odyssey 博客）。代码出处对应以下 commit：Solaris 3fc21fe、Gamma-World 6a95de8、WorldCast ac3e610、MultiWorld 6e0a1c3、MIRA b6d49c5、MetaWorld 4a1abd8。“（推断）”表示原论文没有直接写出、由数字或代码推出的内容。</div></footer>
+<footer><div class="wrap">图表来自各论文的 arXiv 版本及 Odyssey 的 Agora-1 博客，原文链接附在图下。代码版本为 Solaris 3fc21fe、Gamma-World 6a95de8、WorldCast ac3e610、MultiWorld 6e0a1c3、MIRA b6d49c5、MetaWorld 4a1abd8。</div></footer>
 <script>
 {
 for(const t of document.querySelectorAll('table.stack')){

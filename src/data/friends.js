@@ -7,7 +7,7 @@ export const friends = [
   },
   {
     name: 'Chengqi Shi',
-    description: '具身智能与人形机器人',
+    description: 'KEEP EXPLORING.',
     url: 'https://1scq.github.io/',
     avatar: 'https://1scq.github.io/asserts/avatar.jpg',
   },

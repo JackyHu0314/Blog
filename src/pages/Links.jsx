@@ -7,7 +7,7 @@ import { usePageTitle } from '../hooks/usePageTitle'
 
 const siteInfo = [
   { key: 'name', label: 'Name', value: "Jacky's Blog" },
-  { key: 'description', label: 'Desc', value: '窗外下雨了' },
+  { key: 'description', label: 'Desc', value: 'Still falling.' },
   { key: 'link', label: 'Link', value: 'https://www.jackyhu.top/' },
   { key: 'avatar', label: 'Avatar', value: 'https://www.jackyhu.top/avatar.jpg' },
 ]

@@ -6,10 +6,10 @@ export const friends = [
     avatar: 'https://axi404.top/avatar/avatar.png',
   },
   {
-    name: "Danny's Blog",
-    description: 'Cogito, ergo sum.',
-    url: 'https://dannyshi.pages.dev/',
-    avatar: 'https://dannyshi.pages.dev/head.jpg',
+    name: 'Chengqi Shi',
+    description: '具身智能与人形机器人',
+    url: 'https://1scq.github.io/',
+    avatar: 'https://1scq.github.io/asserts/avatar.jpg',
   },
   {
     name: '失去理想的獾 の Blog',
@@ -34,11 +34,5 @@ export const friends = [
     description: '睦子米',
     url: 'https://secret3694.github.io/',
     avatar: 'https://secret3694.github.io/img/github-avatar.png',
-  },
-  {
-    name: 'Chengqi Shi',
-    description: '具身智能与人形机器人',
-    url: 'https://1scq.github.io/',
-    avatar: 'https://1scq.github.io/asserts/avatar.jpg',
   },
 ]

@@ -35,4 +35,10 @@ export const friends = [
     url: 'https://secret3694.github.io/',
     avatar: 'https://secret3694.github.io/img/github-avatar.png',
   },
+  {
+    name: 'Chengqi Shi',
+    description: '具身智能与人形机器人',
+    url: 'https://1scq.github.io/',
+    avatar: 'https://1scq.github.io/asserts/avatar.jpg',
+  },
 ]

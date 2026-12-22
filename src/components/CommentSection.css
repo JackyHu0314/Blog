@@ -1,0 +1,129 @@
+.comment-section {
+  margin-top: clamp(3rem, 7vw, 4.5rem);
+  padding-top: 2rem;
+  border-top: 1px solid var(--color-card-border);
+  display: grid;
+  gap: 1.5rem;
+}
+
+.comment-intro h2 {
+  margin: 0.4rem 0 1rem;
+  font: 400 1.75rem/1.2 var(--font-display);
+}
+
+.comment-intro p:not(.page-kicker),
+.comment-actions p,
+.comment-feedback {
+  font-size: 0.875rem;
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  margin: 0;
+}
+
+.comment-intro p:not(.page-kicker) {
+  max-width: 29rem;
+  margin-top: 0.3rem;
+}
+
+.comment-form,
+.comment-field {
+  display: grid;
+  min-width: 0;
+  gap: 0.55rem;
+}
+
+.comment-field + .comment-field,
+.comment-actions {
+  margin-top: 0.8rem;
+}
+
+.comment-field > span {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.875rem;
+}
+
+.comment-field small {
+  font: 0.7rem var(--font-mono);
+  color: var(--color-text-secondary);
+}
+
+.comment-field input,
+.comment-field textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 0.75rem 0.875rem;
+  color: inherit;
+  background: var(--color-card-bg);
+  border: 1px solid var(--color-card-border);
+  border-radius: var(--radius-control);
+  line-height: 1.6;
+}
+
+.comment-field textarea {
+  resize: vertical;
+  min-height: 8rem;
+}
+
+.comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.comment-actions [role="group"] {
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.comment-actions [role="alert"] button {
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.comment-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.7rem;
+  padding: 0.75rem 1rem;
+  min-height: 2.875rem;
+  border-radius: var(--radius-control);
+  background: var(--color-text-primary);
+  color: var(--color-bg-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.comment-submit:hover:enabled {
+  background: var(--color-accent);
+}
+
+.comment-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.comment-feedback {
+  min-height: 1.5rem;
+  color: var(--color-text-primary);
+}
+
+.comment-feedback[role="alert"] {
+  color: light-dark(#9f3524, #f8a298);
+}
+
+@media (min-width: 53rem) {
+  .links-page .comment-section {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: clamp(2rem, 5vw, 4rem);
+  }
+}
+
+@media (max-width: 34rem) {
+  .comment-submit {
+    width: 100%;
+  }
+}

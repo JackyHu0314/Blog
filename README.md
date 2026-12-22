@@ -18,7 +18,7 @@
 - 可用的站内文章搜索
 - 小红书 `JackyUnique`、GitHub 与 Email 社交入口
 - 站点统计（在线天数、总字数、文章数、最后更新）
-- 自建评论区：Cloudflare Worker + D1 + Turnstile（默认审核、不收集邮箱）
+- 私密留言与友链申请使用 Cloudflare Workers、Turnstile 和 Email Sending。D1 只记录新请求的限流信息。
 
 ## 本地开发
 
@@ -43,15 +43,15 @@ VITE_TURNSTILE_SITE_KEY=Turnstile site key
 GitHub Pages 部署时，在仓库的 Actions variables 中创建同名的
 `VITE_COMMENTS_API_BASE_URL` 和 `VITE_TURNSTILE_SITE_KEY`。它们会在构建阶段注入前端。
 
-本地联调评论时，先运行 `npm run comments:migrate:local`，再另开终端运行 `npm run comments:dev`。
+完成下方 Worker 配置后，运行 `npm run comments:migrate:local`，再另开终端运行 `npm run comments:dev`。
 在被 Git 忽略的 `.env.development.local` 中将 API 地址设为 `http://127.0.0.1:8787`，
 site key 使用 Cloudflare 官方测试值 `1x00000000000000000000AA`。
-本地 Worker 只监听回环地址，并仅在该开发命令中跳过真实人机验证；评论保存在本地 D1。
-正式构建继续使用仓库 Actions variables，保留真实验证和审核。
+在 `workers/comments/.dev.vars` 中配置本地测试用的 `IP_HASH_SALT`。本地 Worker 只监听回环地址，在开发命令中跳过真实人机验证。Wrangler 在本地模拟发信，终端会输出测试邮件的路径。请只用测试数据。
+用 `node --test workers/comments/src/index.test.mjs` 运行邮件、隐私与限流测试，需要支持 `node:sqlite` 的 Node.js 版本。
 
 ## 评论区后端
 
-评论 API 放在 `workers/comments/`，使用 Cloudflare Worker + D1。
+留言 API 位于 `workers/comments/`。友链申请继续使用 `links:applications`，随记使用 `journal:<id>`。Worker 在邮件服务接受请求后才返回 `status: sent`。表单不会公开留言，发送失败时会保留输入。新留言的昵称和正文不写入 D1。
 
 第一次配置：
 
@@ -65,12 +65,13 @@ PowerShell 可用 `Copy-Item workers/comments/wrangler.jsonc workers/comments/wr
 把命令返回的 `database_id` 填到被 Git 忽略的 `workers/comments/wrangler.local.jsonc`；
 仓库内的 `wrangler.jsonc` 只作为无凭据模板。
 
+在 [Cloudflare Email Sending](https://developers.cloudflare.com/email-service/get-started/send-emails/) 启用发信域名，验证收件地址。在本地配置中将 `MAIL_FROM` 设为该域名下的发件地址，将 `MAIL_TO` 和邮件绑定的 `destination_address` 设为相同的收件地址。生产环境不要设置 `DISABLE_TURNSTILE`。
+
 创建 Turnstile 后，把密钥写入 Worker secrets：
 
 ```bash
 npx wrangler secret put TURNSTILE_SECRET_KEY --config workers/comments/wrangler.local.jsonc
 npx wrangler secret put IP_HASH_SALT --config workers/comments/wrangler.local.jsonc
-npx wrangler secret put ADMIN_TOKEN --config workers/comments/wrangler.local.jsonc
 ```
 
 Worker 默认只接受 `www.jackyhu.top`、`jackyhu.top`、`localhost` 和 `127.0.0.1`
@@ -85,16 +86,7 @@ npm run comments:migrate:remote
 npm run comments:deploy
 ```
 
-部署后可访问 `https://<worker>/health`。只有 D1 查询成功，并且 Turnstile、IP 哈希盐与
-审核所需的管理员令牌均已正确配置时，该接口才返回 `200`。
-
-审核评论：
-
-```bash
-curl -H "Authorization: Bearer <ADMIN_TOKEN>" "https://<worker>/admin/comments?status=pending"
-curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" "https://<worker>/admin/comments/<comment_id>/approve"
-curl -X POST -H "Authorization: Bearer <ADMIN_TOKEN>" "https://<worker>/admin/comments/<comment_id>/reject"
-```
+部署后可访问 `https://<worker>/health` 检查 D1、Turnstile、IP 哈希盐及邮件绑定。实际收件需用站内表单测试。旧版 `GET /comments` 始终返回空列表。保留的管理员接口仅用于已有的历史记录，需配置 `ADMIN_TOKEN`。
 
 ## 部署
 

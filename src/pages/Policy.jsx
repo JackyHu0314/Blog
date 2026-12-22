@@ -43,16 +43,16 @@ export default function Policy() {
 
         <section id="privacy">
           <p className="section-index">02</p>
-          <h2>Comments</h2>
+          <h2>Private messages</h2>
           <p>
             {lang === 'zh'
-              ? '评论区保存你提交的昵称和正文。系统会处理经哈希的网络标识与基础浏览器信息，用于限流和防止滥用。本站不收集评论者邮箱。'
-              : 'The comment system stores the nickname and message you submit. It processes a hashed network identifier and basic browser information for rate limiting and abuse prevention. It does not collect commenter email addresses.'}
+              ? '友链申请和随记留言会通过 Cloudflare 发到我的 Gmail。邮件包含你的昵称、正文和来源页面。留言不会公开，本站数据库也不保存这些内容。申请通过后，友链页会展示你提供的站点信息。'
+              : 'Cloudflare sends your nickname, message and the page URL to my Gmail inbox. Messages stay private and are not saved in the site database. If I accept a link request, the site details you provided will appear on the Links page.'}
           </p>
           <p>
             {lang === 'zh'
-              ? 'Cloudflare Turnstile 用于人机验证。评论审核通过后公开。'
-              : 'Cloudflare Turnstile provides verification. Comments become public after approval.'}
+              ? '表单无需填写邮箱。本站使用 Cloudflare Turnstile 验证请求，并在数据库记录加盐哈希后的 IP 标识和提交时间，用于限制提交频率。每次处理新提交时会清理超过一分钟的限流记录。'
+              : 'No email address is required. Cloudflare Turnstile verifies submissions. For rate limiting, the database records a salted hash of the IP address and the attempt time. Each new verified submission clears records older than one minute.'}
           </p>
         </section>
 

@@ -10,8 +10,15 @@
   "vars": {
     "ALLOWED_ORIGINS": "https://www.jackyhu.top,https://jackyhu.top,http://localhost:5173,http://127.0.0.1:5173",
     "TURNSTILE_ALLOWED_HOSTNAMES": "www.jackyhu.top,jackyhu.top,localhost,127.0.0.1",
-    "COMMENTS_REQUIRE_APPROVAL": "true"
+    "MAIL_FROM": "comments@notify.jackyhu.top",
+    "MAIL_TO": "jackyhu2008.03.14@gmail.com"
   },
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "destination_address": "jackyhu2008.03.14@gmail.com"
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DB",

@@ -99,7 +99,7 @@ export default function Links() {
             <h2 id="apply-title">Apply</h2>
           </div>
           <div className="apply-heading-action">
-            <p>{lang === 'zh' ? '添加本站后，在下方留言' : 'Add this site, then leave a comment below'}</p>
+            <p>{lang === 'zh' ? '添加本站后，在下方提交友链申请' : 'Add my site, then send your request below'}</p>
             <button type="button" onClick={copyAll}>
               {copied === 'all' ? (lang === 'zh' ? '已复制' : 'Copied') : (lang === 'zh' ? '复制全部' : 'Copy all')}
             </button>

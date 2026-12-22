@@ -41,7 +41,8 @@ export default {
       }
 
       if (url.pathname === '/comments' && request.method === 'GET') {
-        return await listComments(url, env, corsHeaders)
+        // Cached versions of the blog still request a public comment stream.
+        return json({ comments: [] }, 200, corsHeaders)
       }
 
       if (url.pathname === '/comments' && request.method === 'POST') {
@@ -84,14 +85,14 @@ async function healthCheck(env, corsHeaders) {
     turnstile: env.DISABLE_TURNSTILE === 'true' || Boolean(env.TURNSTILE_SECRET_KEY),
     turnstileHostnames: env.DISABLE_TURNSTILE === 'true' || parseAllowedHostnames(env.TURNSTILE_ALLOWED_HOSTNAMES).length > 0,
     ipHashSalt: Boolean(env.IP_HASH_SALT),
-    admin: env.COMMENTS_REQUIRE_APPROVAL === 'false' || Boolean(env.ADMIN_TOKEN),
+    email: mailConfigured(env),
   }
 
   if (checks.database) {
     try {
       await env.DB.prepare(`
-        SELECT id, article_id, nickname, content, status, ip_hash, user_agent, created_at, updated_at
-        FROM comments
+        SELECT ip_hash, attempted_at
+        FROM mail_attempts
         LIMIT 1
       `).first()
       checks.database = true
@@ -108,98 +109,93 @@ async function healthCheck(env, corsHeaders) {
   return json({ ok, checks }, ok ? 200 : 503, corsHeaders)
 }
 
-async function listComments(url, env, corsHeaders) {
-  const articleId = normalizeArticleId(url.searchParams.get('articleId'))
+function mailConfigured(env) {
+  return Boolean(env.EMAIL?.send && env.MAIL_FROM && env.MAIL_TO)
+}
 
-  if (!articleId) {
-    return json({ error: 'invalid_article_id' }, 400, corsHeaders)
+// D1 batches run in one transaction, so concurrent requests share the same limit.
+// Prune the previous window before counting. Never store the nickname or message.
+async function reserveMailAttempt(db, ipHash) {
+  const now = Date.now()
+  const [, insert] = await db.batch([
+    db.prepare('DELETE FROM mail_attempts WHERE attempted_at <= ?')
+      .bind(now - RATE_LIMIT_WINDOW_SECONDS * 1000),
+    db.prepare(`
+      INSERT INTO mail_attempts (ip_hash, attempted_at)
+      SELECT ?, ? WHERE (SELECT COUNT(*) FROM mail_attempts WHERE ip_hash = ?) < ?
+    `).bind(ipHash, now, ipHash, RATE_LIMIT_MAX_COMMENTS),
+  ])
+  return insert.meta.changes === 1
+}
+
+function buildMessage(env, articleId, nickname, content) {
+  const application = articleId === 'links:applications'
+  const page = application ? 'links' : 'journal/' + articleId.slice('journal:'.length)
+  const topic = application ? '友链申请' : '随记留言'
+  const text = [
+    '昵称　' + nickname,
+    '来源　https://www.jackyhu.top/' + page,
+    '',
+    content,
+  ].join('\n')
+  const escaped = text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+
+  return {
+    from: { name: "Jacky's Blog", email: env.MAIL_FROM },
+    to: env.MAIL_TO,
+    subject: `[Jacky's Blog] ${topic} · ${nickname}`,
+    text,
+    html: `<div style="white-space:pre-wrap;overflow-wrap:anywhere">${escaped.replaceAll('\n', '<br>')}</div>`,
   }
-
-  const { results } = await env.DB.prepare(`
-    SELECT id, article_id AS articleId, nickname, content, created_at AS createdAt
-    FROM comments
-    WHERE article_id = ? AND status = 'approved'
-    ORDER BY created_at ASC
-    LIMIT 100
-  `).bind(articleId).all()
-
-  return json({ comments: results ?? [] }, 200, corsHeaders)
 }
 
 async function createComment(request, env, corsHeaders) {
   const bodyResult = await readJson(request)
-
   if (!bodyResult.ok) {
     return json({ error: bodyResult.error }, bodyResult.status, corsHeaders)
   }
 
-  const body = bodyResult.value
-  const articleId = normalizeArticleId(body.articleId)
-  const nickname = normalizeText(body.nickname, MAX_NICKNAME_LENGTH)
-  const content = normalizeText(body.content, MAX_CONTENT_LENGTH)
-  const turnstileToken = normalizeText(body.turnstileToken, 2048)
-
-  if (!articleId || !nickname || !content) {
-    return json({ error: 'invalid_payload' }, 400, corsHeaders)
+  const { articleId, nickname, content, turnstileToken } = bodyResult.value
+  if (typeof articleId !== 'string' || articleId.length > MAX_ARTICLE_ID_LENGTH ||
+      (articleId !== 'links:applications' && !/^journal:[a-zA-Z0-9_-]+$/.test(articleId))) {
+    return json({ error: 'invalid_article_id' }, 400, corsHeaders)
   }
 
-  if (content.length < 2) {
+  if (typeof nickname !== 'string' || !nickname.trim() || nickname.length > MAX_NICKNAME_LENGTH ||
+      typeof content !== 'string' || !content.trim() || content.length > MAX_CONTENT_LENGTH ||
+      /[\p{Cc}\p{Zl}\p{Zp}]/u.test(nickname)) {
+    return json({ error: 'invalid_payload' }, 400, corsHeaders)
+  }
+  if (content.trim().length < 2) {
     return json({ error: 'content_too_short' }, 400, corsHeaders)
   }
 
-  if (!env.IP_HASH_SALT) {
+  if (!env.IP_HASH_SALT || !mailConfigured(env)) {
     return json({ error: 'service_unavailable' }, 503, corsHeaders)
   }
 
   if (env.DISABLE_TURNSTILE !== 'true') {
-    const turnstileResult = await verifyTurnstile(turnstileToken, request, env)
-    if (!turnstileResult.success) {
+    const token = normalizeText(turnstileToken, 2048)
+    const result = await verifyTurnstile(token, request, env)
+    if (!result.success) {
       return json({ error: 'turnstile_failed' }, 400, corsHeaders)
     }
   }
 
   const ipHash = await hashValue(getClientIp(request), env.IP_HASH_SALT)
-  const id = crypto.randomUUID()
-  const now = new Date().toISOString()
-  const rateLimitSince = new Date(Date.now() - RATE_LIMIT_WINDOW_SECONDS * 1000).toISOString()
-  const status = env.COMMENTS_REQUIRE_APPROVAL === 'false' ? 'approved' : 'pending'
-  const userAgent = normalizeText(request.headers.get('User-Agent') ?? '', 200)
-
-  const insertResult = await env.DB.prepare(`
-    INSERT INTO comments (
-      id, article_id, nickname, content, status, ip_hash, user_agent, created_at, updated_at
-    )
-    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
-    WHERE ? = '' OR (
-      SELECT COUNT(*)
-      FROM comments
-      WHERE ip_hash = ? AND created_at >= ?
-    ) < ?
-  `).bind(
-    id,
-    articleId,
-    nickname,
-    content,
-    status,
-    ipHash,
-    userAgent,
-    now,
-    now,
-    ipHash,
-    ipHash,
-    rateLimitSince,
-    RATE_LIMIT_MAX_COMMENTS,
-  ).run()
-
-  if (Number(insertResult.meta?.changes ?? 0) === 0) {
+  if (!await reserveMailAttempt(env.DB, ipHash)) {
     return json({ error: 'rate_limited' }, 429, corsHeaders)
   }
 
-  const comment = status === 'approved'
-    ? { id, articleId, nickname, content, createdAt: now }
-    : null
+  try {
+    await env.EMAIL.send(buildMessage(env, articleId, nickname.trim(), content.trim()))
+  } catch (error) {
+    // The provider's error text may include message data.
+    console.error('comment_delivery_failed', error?.code ?? 'unknown')
+    return json({ error: 'delivery_failed' }, 502, corsHeaders)
+  }
 
-  return json({ status, comment }, 201, corsHeaders)
+  return json({ status: 'sent' }, 200, corsHeaders)
 }
 
 async function listAdminComments(request, url, env, corsHeaders) {
@@ -460,11 +456,6 @@ function json(data, status, headers) {
       'Cache-Control': 'no-store',
     },
   })
-}
-
-function normalizeArticleId(value) {
-  const articleId = normalizeText(value, MAX_ARTICLE_ID_LENGTH)
-  return articleId && /^[a-zA-Z0-9:_-]+$/.test(articleId) ? articleId : ''
 }
 
 function normalizeText(value, maxLength) {

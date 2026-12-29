@@ -63,14 +63,11 @@ export default function Links() {
 
       <section className="links-section animate-block animate-block--delay" aria-labelledby="friends-title">
         <div className="section-heading-row">
-          <div>
-            <p className="section-index">01</p>
-            <h2 id="friends-title">Friends</h2>
-          </div>
+          <h2 id="friends-title">Friends</h2>
         </div>
 
         <div className="friends-grid">
-          {friends.map((friend, index) => (
+          {friends.map(friend => (
             <a
               className="friend-card"
               href={friend.url}
@@ -78,7 +75,6 @@ export default function Links() {
               target="_blank"
               rel="noopener noreferrer"
             >
-              <span className="friend-card__index">{String(index + 1).padStart(2, '0')}</span>
               <span className="friend-card__avatar">
                 <FriendAvatar friend={friend} />
               </span>
@@ -94,10 +90,7 @@ export default function Links() {
 
       <section className="links-section apply-section" aria-labelledby="apply-title">
         <div className="section-heading-row">
-          <div>
-            <p className="section-index">02</p>
-            <h2 id="apply-title">Apply</h2>
-          </div>
+          <h2 id="apply-title">Apply</h2>
           <div className="apply-heading-action">
             <p>{lang === 'zh' ? '添加本站后，在下方提交友链申请' : 'Add my site, then send your request below'}</p>
             <button type="button" onClick={copyAll}>

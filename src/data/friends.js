@@ -65,4 +65,16 @@ export const friends = [
     url: 'https://zql404.top/',
     avatar: 'https://zql404.top/avatar/avatar.png',
   },
+  {
+    name: '時雨のBlog',
+    description: 'A CS-AI Sophomore | XJTU',
+    url: 'https://www.shiiyu.xyz/',
+    avatar: 'https://www.shiiyu.xyz/img/texas.png',
+  },
+  {
+    name: 'yuzhexzf的博客',
+    description: '世界模型复现与多机器人协作笔记',
+    url: 'https://yuzhexzf.top/',
+    avatar: 'https://yuzhexzf.top/mysource/img/avatar/mmexport1779381309495.jpg',
+  },
 ]

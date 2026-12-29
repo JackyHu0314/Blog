@@ -35,4 +35,10 @@ export const friends = [
     url: 'https://secret3694.github.io/',
     avatar: 'https://secret3694.github.io/img/github-avatar.png',
   },
+  {
+    name: 'FangWenkyのblog',
+    description: '晚七探索世界的传送锚点——记录思考、项目、作品的个人站',
+    url: 'https://fangwenky.github.io/',
+    avatar: 'https://fangwenky.github.io/images/avatar.jpg',
+  },
 ]

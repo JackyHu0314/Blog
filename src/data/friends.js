@@ -41,4 +41,28 @@ export const friends = [
     url: 'https://fangwenky.github.io/',
     avatar: 'https://fangwenky.github.io/images/avatar.jpg',
   },
+  {
+    name: "assassinlike's homepage",
+    description: '传遍世界',
+    url: 'https://www.assassinlike.top/',
+    avatar: 'https://www.assassinlike.top/figs/face.jpg',
+  },
+  {
+    name: "Bertsin's Blog",
+    description: '神秘小天地',
+    url: 'https://bertsin.pages.dev/',
+    avatar: 'https://avatars.githubusercontent.com/u/147973920?v=4',
+  },
+  {
+    name: '/Sak1m!/',
+    description: '僕ら また出逢えるように',
+    url: 'https://sakuyainazaki.github.io/',
+    avatar: 'https://sakuyainazaki.github.io/favicon.png',
+  },
+  {
+    name: "zql's Blog",
+    description: 'do something interesting',
+    url: 'https://zql404.top/',
+    avatar: 'https://zql404.top/avatar/avatar.png',
+  },
 ]

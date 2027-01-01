@@ -41,4 +41,16 @@ export const friends = [
     url: 'https://www.assassinlike.top/',
     avatar: 'https://www.assassinlike.top/figs/face.jpg',
   },
+  {
+    name: "master's blog",
+    description: 'hungry humble smart clarity',
+    url: 'https://brianwang2007.com/',
+    avatar: 'https://brianwang2007.com/favicon.svg',
+  },
+  {
+    name: "Yiran's blog",
+    description: "someone's thoughts and ideas",
+    url: 'https://whynot-yr.github.io/lyr-homepage/blog/',
+    avatar: 'https://whynot-yr.github.io/lyr-homepage/assets/img/prof_pic.jpg',
+  },
 ]

@@ -30,12 +30,6 @@ export const friends = [
     avatar: 'https://qiumu0o0.github.io/avatar.png',
   },
   {
-    name: "secret‘s blog",
-    description: '睦子米',
-    url: 'https://secret3694.github.io/',
-    avatar: 'https://secret3694.github.io/img/github-avatar.png',
-  },
-  {
     name: 'FangWenkyのblog',
     description: '晚七探索世界的传送锚点——记录思考、项目、作品的个人站',
     url: 'https://fangwenky.github.io/',
@@ -46,35 +40,5 @@ export const friends = [
     description: '传遍世界',
     url: 'https://www.assassinlike.top/',
     avatar: 'https://www.assassinlike.top/figs/face.jpg',
-  },
-  {
-    name: "Bertsin's Blog",
-    description: '神秘小天地',
-    url: 'https://bertsin.pages.dev/',
-    avatar: 'https://avatars.githubusercontent.com/u/147973920?v=4',
-  },
-  {
-    name: '/Sak1m!/',
-    description: '僕ら また出逢えるように',
-    url: 'https://sakuyainazaki.github.io/',
-    avatar: 'https://sakuyainazaki.github.io/favicon.png',
-  },
-  {
-    name: "zql's Blog",
-    description: 'do something interesting',
-    url: 'https://zql404.top/',
-    avatar: 'https://zql404.top/avatar/avatar.png',
-  },
-  {
-    name: '時雨のBlog',
-    description: 'A CS-AI Sophomore | XJTU',
-    url: 'https://www.shiiyu.xyz/',
-    avatar: 'https://www.shiiyu.xyz/img/texas.png',
-  },
-  {
-    name: 'yuzhexzf的博客',
-    description: '世界模型复现与多机器人协作笔记',
-    url: 'https://yuzhexzf.top/',
-    avatar: 'https://yuzhexzf.top/mysource/img/avatar/mmexport1779381309495.jpg',
   },
 ]
